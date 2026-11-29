@@ -1,5 +1,5 @@
 {
-  "description": "wukong: session start check, prompt-sharpen nudge, long-running command reminder, an ask before risky git commands, and a local usage journal",
+  "description": "wukong: session start check, prompt-sharpen nudge, long-running command reminder, an ask before risky git commands, a local usage journal, and a one-time review reminder before a code-changing turn ends",
   "hooks": {
     "SessionStart": [
       {
@@ -46,6 +46,17 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/journal.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/journal.py\"",
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/review_gate.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/review_gate.py\"",
+            "timeout": 10
           }
         ]
       }
