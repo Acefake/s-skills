@@ -56,7 +56,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/review_gate.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/review_gate.py\"",
-            "timeout": 10
+            "timeout": 15
           }
         ]
       }
