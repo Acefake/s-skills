@@ -35,7 +35,37 @@ LESSON_REMINDER = 5
 LESSON_TEXT = "本机日志里有 {} 条纠正或偏好还没归纳成个人规则，可在合适时提醒用户运行 /reflect --me；本会话只提一次，不打断原任务。"
 
 
-def run_check():
+PROJECT_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
+
+
+def project_rules_status(module, cwd):
+    """
+    规则也可以放进项目约定文件：从 cwd 往上找 Claude Code 会读的项目文件
+    @returns 找到当前版完整块为 configured，找到旧块为 outdated，都没有为 None
+    """
+    if not cwd:
+        return None
+    block = module.managed_block()
+    found = None
+    folder = Path(cwd).resolve()
+    for _ in range(20):
+        for name in PROJECT_FILES:
+            path = folder / name
+            try:
+                text = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+            except (OSError, UnicodeError):
+                continue
+            if block in text:
+                return {"status": "configured", "target": str(path)}
+            if module.START in text:
+                found = found or {"status": "outdated", "target": str(path)}
+        if folder.parent == folder:
+            break
+        folder = folder.parent
+    return found
+
+
+def run_check(cwd=None):
     """Return the check result by loading global_instructions in-process, or None on failure."""
     if not CHECK.is_file():
         return None
@@ -48,12 +78,17 @@ def run_check():
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         try:
-            return module.sync_global(
+            result = module.sync_global(
                 "claude-code",
                 home=Path.home(),
                 claude_config_dir=os.environ.get("CLAUDE_CONFIG_DIR") or None,
                 apply=False,
             )
+            if result.get("status") != "configured":
+                project = project_rules_status(module, cwd)
+                if project and (project["status"] == "configured" or result.get("status") == "missing"):
+                    result = dict(result, **project)
+            return result
         except (module.ConfigurationError, OSError, UnicodeError) as error:
             return {"status": "error", "error": str(error)}
     except Exception:
@@ -99,7 +134,8 @@ def main():
         if journal and isinstance(payload, dict) and payload.get("source") in ("compact", "clear"):
             journal.forget_prompt_session(payload.get("session_id"))
         pending = pending_lessons(payload)
-        message = build_message(run_check(), pending=pending)
+        cwd = payload.get("cwd") if isinstance(payload, dict) else None
+        message = build_message(run_check(cwd), pending=pending)
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}), flush=True)
         if journal and pending >= LESSON_REMINDER:
             journal.record_reminder()

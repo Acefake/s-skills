@@ -1,6 +1,6 @@
 ---
 name: deslop
-description: "「/deslop」「提交前清一下 AI 味」「去掉多余的 any」「审查前先删注释」「只清注释」。清这次 diff 里的代码腔：多余注释、不该有的防御、过深嵌套；只清注释时派 comment-sicko 只读审查后再改。文字腔用 tech-doc。Use when a diff needs AI-flavored code removed before commit: extra comments, needless guards, any-casts, or deep nesting, including a comment-only pass with the comment-sicko reviewer."
+description: "「/deslop」「提交前清一下 AI 味」「去掉多余的 any」「审查前先删注释」「只清注释」。清这次 diff 里的代码腔：多余注释、不该有的防御、过深嵌套；只清注释时派 comment-sicko 只读审查后再改。只管本次 diff，清已有代码里的死代码、多余校验用 code-style；文字腔用 tech-doc。Use when a diff needs AI-flavored code removed before commit: extra comments, needless guards, any-casts, or deep nesting, including a comment-only pass with the comment-sicko reviewer."
 ---
 
 本会话首次使用本库技能时，按[全局提示词自检](../wukong-init/references/daily-check.md)只读检查一次。
