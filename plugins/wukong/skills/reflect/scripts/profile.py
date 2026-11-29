@@ -17,7 +17,8 @@ keeps backups; and it writes the personal block through wukong-init.
     profile.py off --host HOST | on --host HOST
 
 Data lives in ~/.wukong (or $WUKONG_HOME): profile.json is the source of truth,
-history/ keeps the 20 most recent versions. Every command prints one JSON object.
+history/ keeps the 20 most recent versions, reviewed.json records the last
+collect so the session-start reminder can restart its count. Every command prints one JSON object.
 """
 import argparse
 import json
@@ -207,6 +208,8 @@ def mark_reviewed(directory=None):
     Only the session-start reminder reads this; collect's window still starts at
     `updated`, so nothing is skipped when the user chose not to write rules."""
     directory = directory or home()
+    if not journal.enabled() or not (directory / "journal.db").exists():
+        return
     try:
         stamp = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
         _write_private(directory / "reviewed.json", {"reviewed": stamp})

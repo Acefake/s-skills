@@ -1,6 +1,6 @@
 # 个人模式
 
-把本机的使用日志归纳成你自己的个人规则，写进全局规则里单独的个人块。数据只在本机：日志在 `~/.wukong/journal.db`，规则在 `~/.wukong/profile.json`（设了 `WUKONG_HOME` 时在那个目录）。设计见仓库里的个人学习层方案。
+把本机的使用日志归纳成你自己的个人规则，写进全局规则里单独的个人块。数据只在本机：日志在 `~/.wukong/journal.db`，规则在 `~/.wukong/profile.json`，上次查看时间在 `~/.wukong/reviewed.json`（设了 `WUKONG_HOME` 时在那个目录）。设计见仓库里的个人学习层方案。
 
 所有命令都用本技能的 `scripts/profile.py`，输出一个 JSON 对象。`<宿主>` 取当前宿主：`claude-code`、`codex`、`antigravity`。不派子代理。
 

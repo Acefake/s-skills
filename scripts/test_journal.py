@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -364,6 +364,21 @@ class PendingLessonsTest(JournalCase):
         self.assertEqual(self.pending(), 0)
         self.add('explicit', now)
         self.assertEqual(self.pending(), 1)
+
+    def test_the_later_stamp_wins_and_a_broken_file_is_skipped(self):
+        now = time.time()
+        self.add('correction', now - 100)
+        self.add('correction', now)
+        old = datetime.fromtimestamp(now - 200, timezone(timedelta(hours=-8))).isoformat(timespec='seconds')
+        mid = datetime.fromtimestamp(now - 50, timezone(timedelta(hours=9))).isoformat(timespec='seconds')
+        (self.home / 'reviewed.json').write_text(json.dumps({'reviewed': old}), encoding='utf-8')
+        (self.home / 'profile.json').write_text(json.dumps({'updated': mid, 'enabled': True, 'rules': []}), encoding='utf-8')
+        self.assertEqual(self.pending(), 1)
+        (self.home / 'reviewed.json').write_text('{', encoding='utf-8')
+        self.assertEqual(self.pending(), 1)
+        (self.home / 'profile.json').write_text(json.dumps({'updated': None, 'enabled': False, 'rules': []}), encoding='utf-8')
+        (self.home / 'reviewed.json').write_text(json.dumps({'reviewed': old}), encoding='utf-8')
+        self.assertEqual(self.pending(), 0)
 
     def test_without_profile_only_last_30_days_count(self):
         self.add('correction', time.time() - 40 * 24 * 3600)

@@ -332,13 +332,20 @@ def pending_lessons(directory=None, now=None):
         stamps = []
         for name, key in (("profile.json", "updated"), ("reviewed.json", "reviewed")):
             source = directory / name
-            data = json.loads(source.read_text(encoding="utf-8")) if source.exists() else None
+            # 单个文件读不懂只跳过它，不让另一份的时间也失效。
+            try:
+                data = json.loads(source.read_text(encoding="utf-8")) if source.exists() else None
+            except Exception:
+                continue
             if not isinstance(data, dict):
                 continue
             if name == "profile.json" and data.get("enabled") is False:
                 return 0
-            if data.get(key):
-                stamp = datetime.fromisoformat(data[key])
+            try:
+                stamp = datetime.fromisoformat(data[key]) if data.get(key) else None
+            except Exception:
+                stamp = None
+            if stamp:
                 stamps.append(stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc))
         now = time.time() if now is None else now
         at = int(max(stamps).timestamp()) if stamps else int(now) - 30 * 24 * 3600

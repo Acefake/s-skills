@@ -406,13 +406,24 @@ class CliTest(ProfileCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, '-I', str(PROFILE), *args], capture_output=True, timeout=60, env=dict(os.environ))
 
-    def test_cli_collect_marks_a_review_but_keeps_the_window(self):
+    def test_cli_collect_without_a_journal_writes_nothing(self):
         self.assertEqual(self.run_cli('collect').returncode, 0)
-        self.assertTrue(json.loads((self.data / 'reviewed.json').read_text(encoding='utf-8'))['reviewed'])
-        self.assertIsNone(self.p.load_profile()['updated'])
-        (self.data / 'reviewed.json').unlink()
-        self.run_cli('collect', '--since', '2020-01-01')
         self.assertFalse((self.data / 'reviewed.json').exists())
+
+    def test_cli_collect_marks_a_review_but_keeps_the_window(self):
+        first_id = self.event(age_days=1)
+        first = self.run_cli('collect')
+        self.assertEqual(first.returncode, 0)
+        reviewed = self.data / 'reviewed.json'
+        self.assertTrue(json.loads(reviewed.read_text(encoding='utf-8'))['reviewed'])
+        if os.name == 'posix':
+            self.assertEqual(reviewed.stat().st_mode & 0o777, 0o600)
+        second = json.loads(self.run_cli('collect').stdout)
+        self.assertEqual(second['since'], json.loads(first.stdout)['since'])
+        self.assertIn(first_id, [c['id'] for c in second['corrections']])
+        reviewed.unlink()
+        self.assertEqual(self.run_cli('collect', '--since', '2020-01-01').returncode, 0)
+        self.assertFalse(reviewed.exists())
 
     def test_cli_exit_codes(self):
         draft = self.base / 'draft.json'
