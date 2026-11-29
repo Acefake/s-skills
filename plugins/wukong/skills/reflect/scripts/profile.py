@@ -201,6 +201,19 @@ def collect(since=None, directory=None):
     return result
 
 
+def mark_reviewed(directory=None):
+    """Record that the user just looked at the pending lessons (a --me run's collect).
+
+    Only the session-start reminder reads this; collect's window still starts at
+    `updated`, so nothing is skipped when the user chose not to write rules."""
+    directory = directory or home()
+    try:
+        stamp = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+        _write_private(directory / "reviewed.json", {"reviewed": stamp})
+    except OSError:
+        pass
+
+
 def load_events(ids, directory=None):
     """Return {id: (event, session, text)} for the cited journal events that exist."""
     ids = sorted({i for i in ids if isinstance(i, int) and not isinstance(i, bool)})
@@ -606,6 +619,8 @@ def main(argv=None):
     try:
         if args.command == "collect":
             result = collect(args.since)
+            if args.since is None:
+                mark_reviewed()
         elif args.command == "show":
             result = load_profile()
         elif args.command == "render":
