@@ -35,7 +35,8 @@ LESSON_REMINDER = 5
 LESSON_TEXT = "本机日志里有 {} 条纠正或偏好还没归纳成个人规则，可在合适时提醒用户运行 /reflect --me；本会话只提一次，不打断原任务。"
 
 
-PROJECT_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
+# Claude Code 与 Codex 都会读的项目约定文件。
+PROJECT_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "AGENTS.override.md")
 
 
 def project_rules_status(module, cwd):
@@ -84,6 +85,15 @@ def run_check(cwd=None):
                 claude_config_dir=os.environ.get("CLAUDE_CONFIG_DIR") or None,
                 apply=False,
             )
+            if result.get("status") != "configured":
+                # 同一个钩子也给 Codex 用：Codex 的全局规则已是最新也算配置好了。
+                try:
+                    codex = module.sync_global("codex", home=Path.home(),
+                                               codex_home=os.environ.get("CODEX_HOME") or None, apply=False)
+                except (module.ConfigurationError, OSError, UnicodeError):
+                    codex = {}
+                if codex.get("status") == "configured":
+                    result = codex
             if result.get("status") != "configured":
                 project = project_rules_status(module, cwd)
                 if project and (project["status"] == "configured" or result.get("status") == "missing"):

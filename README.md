@@ -92,7 +92,7 @@ T3 Code 下沿用底层宿主技能，编排细节见 [T3 编排参考](plugins/
 
 ## 验证分档与评审
 
-按改动风险定档，同一份代码已验证则复用、不重跑：
+按改动性质定档（不按文件数：单文件里加功能、新增导出也是第 2 档），同一份代码已验证则复用、不重跑：
 
 | 档 | 适用范围 | 验证要求 |
 |---|---|---|
@@ -101,16 +101,17 @@ T3 Code 下沿用底层宿主技能，编排细节见 [T3 编排参考](plugins/
 | 2 | 其他修 bug、加功能、改行为 | 有便宜测试点先走 `tdd`，验证所在模块 |
 | 3 | 跨模块、改接口或依赖、迁移；非第 0 档提交/合并前 | 全量测试一次 |
 
-- **自审与独立评审**：交付前按 `code-style` 自审（第 0、1 档只看 diff，第 2 档起看关键调用方）；第 2 档起或涉及权限、并发、共享状态、数据删除时，自动按 `ask-review` 派只读子代理独立评审。
+- **自审与独立评审**：交付前按 `code-style` 自审（第 0、1 档只看 diff，第 2 档起看关键调用方）；第 2 档起或涉及权限、并发、共享状态、数据删除时，自动按 `ask-review` 派只读子代理独立评审，评审角度与 P0/P1/P2 分级见[评审标准](plugins/wukong/skills/ask-review/references/review-standard.md)。
 - **权限边界**：提交、推送、改写历史、对外消息和清理工作区均需明确授权，细则见 [wukong-router](plugins/wukong/skills/wukong-router/SKILL.md)。
 
 ## 钩子
 
 Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写输入（详见 [钩子说明](plugins/wukong/hooks/README.md)，Codex 手动配置见 [Codex 配置](plugins/wukong/skills/prompt-sharpen/references/hook.md)）：
 
-- **会话开始**：只读检查全局规则是否缺失或过期。
-- **每条提示词**：缺口明显时提醒加载 `prompt-sharpen`；跳过短确认、`*`/`#`/`/` 开头与 4 字以内消息。
+- **会话开始**：只读检查全局规则（含项目里的 `CLAUDE.md`、`AGENTS.md`）是否缺失或过期；未归纳的纠正满 5 条时提醒运行 `/reflect --me`，7 天内不重复。
+- **每条提示词**：缺口明显时提醒加载 `prompt-sharpen`（同一会话首条附完整说明，之后只附一句）；跳过短确认、`*`/`#`/`/` 开头与 4 字以内消息。
 - **执行 Bash / Git 前**：长命令提醒放后台；强推、`--no-verify`、`reset --hard`、`git clean` 及敏感文件/密钥/大文件提交弹窗确认。
+- **结束前评审提醒**（仅 Claude Code）：本轮改了代码、不是小改动、却没派评审子代理时拦一次，让模型派 `ask-review` 或写明第 0/1 档理由；`WUKONG_REVIEW_GATE=0` 关闭。
 - **本地使用日志**：脱敏记录技能使用与纠正到 `~/.wukong/journal.db`（不上传，供 `reflect --me` 归纳个人规则，`WUKONG_JOURNAL=0` 关闭）。
 
 ## 技能一览
@@ -184,13 +185,14 @@ Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写�
 ```text
 python -m pip install -r requirements-dev.txt
 python scripts/update_skill_policies.py
-python scripts/bump_plugin_version.py wukong
+python scripts/bump_plugin_version.py wukong      # 未发布版本内再改用 --refresh
 python scripts/check_marketplace.py
 python -m unittest discover -s scripts -p "test_*.py"
 claude plugin validate plugins/wukong
 git config core.hooksPath scripts/git-hooks
 ```
 
+- 技能增删后运行 `python scripts/render_skills_poster.py` 重生成[技能编排海报](docs/architecture/wukong-skills-poster.html)；子代理编排见[编排图](docs/architecture/wukong-agent-team.html)。
 - 发版点名 `release`；新增自动技能需在 `scripts/trigger_cases.json` 补触发用例；真实行为评测见 [evals](plugins/wukong/evals/README.md)。
 
 ## 许可证
