@@ -23,6 +23,8 @@ REQUIRED_ROLES = ('检索', '规划', '审查', '测试')
 OPTIONAL_ROLES = ('实施',)
 ROLES = REQUIRED_ROLES + OPTIONAL_ROLES
 HOSTS = ('codex', 'claude-code', 'antigravity')
+# 这些宿主没有按次档位参数，resolved 里档位为 None。
+NO_EFFORT_HOSTS = ('antigravity',)
 REFERENCES = Path(__file__).resolve().parents[2] / 'wukong-router' / 'references'
 DEFAULTS_HEADING = re.compile(r'^#{2,3} 角色默认模型\s*$', re.M)
 DEFAULTS_ROW = re.compile(r'^\|\s*(\S+?)\s*\|\s*(.+?)\s*\|\s*$')
@@ -102,7 +104,7 @@ def host_defaults(host):
         raise ConfigurationError(f'No 角色默认模型 table in {host}-tools.md')
     found = {}
     for line in text[heading.end():].splitlines():
-        if found and not line.startswith('|'):
+        if line.startswith('#') or (found and not line.startswith('|')):
             break
         match = DEFAULTS_ROW.match(line)
         if not match or match.group(1) not in ROLES:
@@ -120,7 +122,11 @@ def resolve(roles, host=None):
     @param host 宿主 id；给了就在模型块缺行时落到该宿主的默认表
     @returns 角色到 {model, effort} 的映射，model 为 None 表示继承父会话，effort 为 None 表示不传
     """
-    defaults = host_defaults(host) if host else {}
+    try:
+        defaults = host_defaults(host) if host else {}
+    except (ConfigurationError, OSError):
+        # 只装了 wukong-init 等情况读不到平台参考：缺的行按继承报告。
+        defaults = {}
     resolved = {}
     for role in ROLES:
         if roles and role in roles:
@@ -128,7 +134,7 @@ def resolve(roles, host=None):
         else:
             model, effort = defaults.get(role, INHERIT), None
         resolved[role] = dict(model=None if model in (INHERIT, 'inherit') else model,
-                              effort=effort or DEFAULT_EFFORTS[role])
+                              effort=None if host in NO_EFFORT_HOSTS else effort or DEFAULT_EFFORTS[role])
     return resolved
 
 
