@@ -249,9 +249,9 @@ class GlobalInstructionsTest(unittest.TestCase):
         complete = full_rules(legacy=True)
         incomplete = [
             '先用 wukong-router，按需加载技能，测试按验证分档。',
-            complete.replace('2. 对照可用技能列表，加载对口的技能：任务落在它描述写的场景里。只是沾边的不加载。', ''),
-            complete.replace('| 写或改代码、整理目录 | code-style |', '| 写或改代码、整理目录 | docx |'),
-            complete[:complete.index('小改动（意图明确')],
+            complete.replace('只是沾边的不加载；', ''),
+            complete.replace('| 新功能、加接口、改行为 | spec，定下设计后 write-plan |', '| 新功能、加接口、改行为 | docx |'),
+            complete[:complete.index('改动按性质分档')],
         ]
         path = self.home / '.codex/AGENTS.md'
         path.parent.mkdir()
