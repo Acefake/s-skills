@@ -8,7 +8,7 @@
 
 <p align="center">先定规格、再拆计划、按步实现、审查收尾；排错讲证据，改动按档验证。<br />支持 Codex、Claude Code、Antigravity。</p>
 
-<p align="center">当前版本 1.0.41，共 <strong>38</strong> 个技能：20 个自动选用，18 个点名调用。</p>
+<p align="center">当前版本 1.0.42，共 <strong>38</strong> 个技能：20 个自动选用，18 个点名调用。</p>
 
 <p align="center">
   <a href="#安装">安装</a> ·
@@ -101,7 +101,7 @@ T3 Code 下沿用底层宿主技能，编排细节见 [T3 编排参考](plugins/
 | 2 | 其他修 bug、加功能、改行为 | 有便宜测试点先走 `tdd`，验证所在模块 |
 | 3 | 跨模块、改接口或依赖、迁移；非第 0 档提交/合并前 | 全量测试一次 |
 
-- **自审与独立评审**：交付前按 `code-style` 自审（第 0、1 档只看 diff，第 2 档起看关键调用方）；第 3 档或涉及权限、并发、共享状态、数据删除时，再按 `ask-review` 派只读子代理独立评审。
+- **自审与独立评审**：交付前按 `code-style` 自审（第 0、1 档只看 diff，第 2 档起看关键调用方）；第 2 档起或涉及权限、并发、共享状态、数据删除时，自动按 `ask-review` 派只读子代理独立评审。
 - **权限边界**：提交、推送、改写历史、对外消息和清理工作区均需明确授权，细则见 [wukong-router](plugins/wukong/skills/wukong-router/SKILL.md)。
 
 ## 钩子

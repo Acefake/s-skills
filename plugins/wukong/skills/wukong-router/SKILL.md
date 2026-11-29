@@ -67,7 +67,7 @@ description: "「先查技能」「该用哪个」「拿不准」。没有加载
 
 ## 共用执行规则
 
-- 所有代码修改交付前按 [code-style](../code-style/SKILL.md)「交付前自审」自审（第0、1档只看 diff），简述发现及未解决风险。只有第3档或高风险改动才按 code-style「交付前独立评审」派只读 subagent。
+- 所有代码修改交付前按 [code-style](../code-style/SKILL.md)「交付前自审」自审（第0、1档只看 diff），简述发现及未解决风险。第2档起或高风险改动按 code-style「交付前独立评审」派只读 subagent。
 
 - 任务路由不覆盖调用政策。标有 `disable-model-invocation: true` 的技能仅在用户点名或已授权工作流明确派发时使用。
 - 代码独立评审委派已由全局规则授权；这不改变实现者执行方式，不自动启用子代理开发。

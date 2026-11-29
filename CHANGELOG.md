@@ -2,6 +2,10 @@
 
 每个版本只列对使用者有影响的变化。细节见对应的 [GitHub Release](https://github.com/Acefake/s-skills/releases) 和提交历史。
 
+## 1.0.42
+
+- 放宽交付前独立评审门槛：第2档起（其他修 bug、加功能、改行为）的代码改动自审后自动派只读 subagent 按 `ask-review` 评审，不再仅限第3档；第0、1档仍只自审。同步更新 `AGENTS.md`、`rules/AGENTS.md`、`code-style`、`wukong-router`、`ask-review` 与 `write-plan` 任务模板，并冻结上一版全局指令为 `full-instructions-v12.txt` 以支持旧配置平滑迁移。
+
 ## 1.0.41
 
 - 简化 11 个较长技能名称（总数仍为 38，5 个 `wukong-*` 与 `prompt-sharpen` 保持不变）：`brainstorming` → `spec`、`writing-plans` → `write-plan`、`executing-plans` → `run-plan`、`systematic-debugging` → `debug`、`e2e-testing` → `e2e`、`requesting-code-review` → `ask-review`、`receiving-code-review` → `fix-review`、`refactor-architecture` → `refactor`、`show-me-your-work` → `worklog`、`technical-writing` → `tech-doc`、`remotion-create` → `remotion`。旧名记入 `RETIRED_SKILLS` 与 `RENAMES.md`，并冻结上一版全局指令为 `full-instructions-v11.txt` 以支持旧配置平滑迁移。
