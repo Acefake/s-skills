@@ -266,6 +266,7 @@ class ModelBlockTest(unittest.TestCase):
         command = [sys.executable, str(SCRIPTS / 'models.py'), '--host', 'claude-code', '--home', str(self.home), '--show']
         missing = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
         self.assertEqual(missing.returncode, 2)
+        self.assertIn('不是故障', json.loads(missing.stdout)['note'])
         self.assertEqual(Path(json.loads(missing.stdout)['target']), self.path)
 
         self.path.write_text(f'{models.MODELS_START}\n## wukong 子代理模型\n检索: haiku\n规划: opus\n审查: opus（turbo）\n测试: sonnet\n{models.MODELS_END}\n', encoding='utf-8')
