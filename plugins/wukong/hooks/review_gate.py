@@ -20,7 +20,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-DOC_SUFFIXES = (".md", ".mdx", ".txt", ".rst", ".adoc", ".lock", ".svg", ".png", ".jpg", ".gif")
+# 只认常见源码扩展名：未被 ignore 的数据库、日志、构建产物不能算成代码改动。
+CODE_SUFFIXES = (
+    ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte", ".py", ".go", ".java",
+    ".kt", ".kts", ".rb", ".rs", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".php", ".swift", ".scala",
+    ".sh", ".bash", ".zsh", ".ps1", ".sql", ".lua", ".dart", ".ex", ".exs", ".erl", ".clj", ".m", ".mm",
+)
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 # Bash 里常见的写文件方式；只用来判断"这一轮动过文件"，改了多少以 git diff 为准。
 BASH_WRITES = re.compile(r"(?<![<>&\d])>(?!&)|>>|\btee\b|\bsed\s+-i|\bperl\s+-p?i|\bmv\s|\bcp\s|\bpatch\b|\bgit\s+apply\b")
@@ -64,7 +69,7 @@ def enabled():
 
 
 def is_code(path):
-    return bool(path) and not str(path).lower().endswith(DOC_SUFFIXES)
+    return bool(path) and str(path).lower().endswith(CODE_SUFFIXES)
 
 
 def is_test(path):
