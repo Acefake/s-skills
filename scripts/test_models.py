@@ -313,5 +313,19 @@ class RoleConsistencyTest(unittest.TestCase):
         self.check.check_subagent_models(problems)
         self.assertTrue(problems.ok(), problems.items)
 
+
+class InstructionFreezeTest(unittest.TestCase):
+    def test_changed_rules_need_the_old_body_frozen(self):
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        import check_marketplace as c
+        intro = c.FULL_INTRO
+        old, new = intro + '\n旧规则', intro + '\n新规则'
+        self.assertIsNone(c.freeze_problem(new, old, [old + '\n']))
+        self.assertIsNone(c.freeze_problem(new, new, []))
+        self.assertIsNone(c.freeze_problem(new, None, []))
+        self.assertIn('not frozen', c.freeze_problem(new, old, ['别的']))
+        self.assertEqual(c.instruction_body('# 标题\n\n' + old + '\n'), old)
+        self.assertIsNone(c.instruction_body('没有引导句'))
+
 if __name__ == '__main__':
     unittest.main()

@@ -581,6 +581,52 @@ def check_subagent_models(problems: Problems) -> None:
             problems.add(f"{host}-tools.md: 角色默认模型 table misses {', '.join(missing)}")
 
 
+FULL_INTRO = "收到任务后，在读文件、跑命令、提问或作答之前："
+
+
+def instruction_body(agents_text: str) -> str | None:
+    _, found, body = agents_text.partition(FULL_INTRO)
+    return (FULL_INTRO + body).strip() if found else None
+
+
+def freeze_problem(current: str | None, previous: str | None, frozen: list[str]) -> str | None:
+    """上一版发布时的全局规则与现在不同，就必须已经冻结，旧安装才能原位迁移。"""
+    if not current or not previous or previous == current:
+        return None
+    if any(previous == item.strip() for item in frozen):
+        return None
+    return ("plugins/wukong/AGENTS.md changed since the previous version but its old body is not frozen; "
+            "save it as skills/wukong-init/references/full-instructions-vN.txt and link it in wukong-init/SKILL.md")
+
+
+def previous_release_agents(version: str) -> str | None:
+    """Body of AGENTS.md just before the lock first carried this version; None without git history."""
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=10)
+
+    found = git("log", "--format=%H", "--reverse", "-S", f'"version": "{version}"', "--", "plugin-versions.lock.json")
+    first = found.stdout.split()[:1] if found.returncode == 0 else []
+    if not first:
+        return None
+    shown = git("show", f"{first[0]}^:plugins/wukong/AGENTS.md")
+    return shown.stdout if shown.returncode == 0 else None
+
+
+def check_instruction_freeze(problems: Problems) -> None:
+    plugin = ROOT / "plugins/wukong"
+    version = load_lock()["plugins"]["wukong"]["version"]
+    previous = previous_release_agents(version)
+    if previous is None:
+        return
+    frozen = [p.read_text(encoding="utf-8") for p in (plugin / "skills/wukong-init/references").glob("full-instructions-v*.txt")]
+    problem = freeze_problem(instruction_body((plugin / "AGENTS.md").read_text(encoding="utf-8")),
+                             instruction_body(previous), frozen)
+    if problem:
+        problems.add(problem)
+
+
 def main() -> int:
     problems = Problems()
     try:
@@ -595,6 +641,7 @@ def main() -> int:
         check_trigger_cases(problems)
         check_panorama(problems)
         check_subagent_models(problems)
+        check_instruction_freeze(problems)
         for problem in context_budget.problems():
             problems.add(problem)
     except FileNotFoundError as exc:
