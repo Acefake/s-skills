@@ -37,6 +37,31 @@ class ModelBlockTest(unittest.TestCase):
         with self.assertRaises(models.ConfigurationError):
             models.render('claude-code', {**CHOICES, '审查': 'a\nb'})
 
+    def test_implementation_role_is_optional(self):
+        body = models.render('claude-code', CHOICES)
+        self.assertNotIn('实施', body)
+        self.assertIn('实施: sonnet', models.render('claude-code', {**CHOICES, '实施': 'sonnet'}))
+        self.sync()
+        out = subprocess.run([sys.executable, str(SCRIPTS / 'models.py'), '--host', 'claude-code', '--show', '--home', str(self.home)],
+                             capture_output=True, text=True, timeout=30)
+        data = json.loads(out.stdout)
+        self.assertEqual((out.returncode, data['status']), (0, 'configured'))
+        self.assertEqual(data['resolved']['实施'], {'model': None, 'effort': None})
+
+    def test_host_default_tables_fill_missing_rows(self):
+        self.assertEqual(models.host_defaults('claude-code'),
+                         {'检索': 'haiku', '规划': 'opus', '审查': 'opus', '测试': 'sonnet', '实施': '继承'})
+        self.assertTrue(all(v == '继承' for v in models.host_defaults('codex').values()))
+        self.assertEqual(models.host_defaults('antigravity')['检索'], 'flash_lite')
+        resolved = models.resolve(None, 'claude-code')
+        self.assertEqual(resolved['检索'], {'model': 'haiku', 'effort': 'medium'})
+        self.assertEqual(resolved['实施'], {'model': None, 'effort': None})
+        self.assertEqual(models.resolve(None, 'antigravity')['实施'], {'model': None, 'effort': None})
+        # 模型块里的行优先于默认表，缺的行才落到默认表。
+        mixed = models.resolve({'审查': 'sonnet（xhigh）'}, 'claude-code')
+        self.assertEqual(mixed['审查'], {'model': 'sonnet', 'effort': 'xhigh'})
+        self.assertEqual(mixed['规划'], {'model': 'opus', 'effort': 'high'})
+
     def test_effort_is_optional_and_validated(self):
         self.assertEqual(models.split_value('opus（xhigh）'), ('opus', 'xhigh'))
         self.assertEqual(models.split_value('opus(high)'), ('opus', 'high'))
@@ -121,7 +146,7 @@ class ModelBlockTest(unittest.TestCase):
         self.assertEqual(empty.returncode, 2, empty.stdout + empty.stderr)
         data_empty = json.loads(empty.stdout)
         self.assertEqual(data_empty['status'], 'outdated')
-        self.assertEqual(data_empty['missing'], list(models.ROLES))
+        self.assertEqual(data_empty['missing'], list(models.REQUIRED_ROLES))
 
     def test_duplicate_set_role_is_rejected(self):
         command = [sys.executable, str(SCRIPTS / 'models.py'), '--host', 'claude-code', '--home', str(self.home)]
@@ -229,6 +254,30 @@ class ModelBlockTest(unittest.TestCase):
             models.sync_models('codex', CHOICES, home=self.home, apply=True)
         self.assertEqual(override.read_text(encoding='utf-8'), original_override)
 
+
+
+class RoleConsistencyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        import check_marketplace
+        cls.check = check_marketplace
+
+    def test_model_names_in_skills_are_flagged(self):
+        self.assertEqual(self.check.model_name_problems('x.md', '讲解用 `opus`，探索用 `haiku（low）`。'),
+                         ["x.md:1: model name 'opus' outside the role default tables; name the role instead",
+                          "x.md:1: model name 'haiku' outside the role default tables; name the role instead"])
+        self.assertEqual(self.check.model_name_problems('x.md', '`审查: opus（xhigh）` · inheritance · `profile`'), [])
+
+    def test_role_table_matches_models(self):
+        text = (ROOT / 'plugins/wukong/skills/run-plan/references/subagents.md').read_text(encoding='utf-8')
+        self.assertEqual(self.check.role_table(text), list(models.ROLES))
+        self.assertEqual(self.check.role_table('| 角色 | 适用的子代理 | 档 |\n|---|---|---|\n| 甲 | x | y |\n\n| 乙 | z |'), ['甲'])
+
+    def test_repository_passes_the_role_checks(self):
+        problems = self.check.Problems()
+        self.check.check_subagent_models(problems)
+        self.assertTrue(problems.ok(), problems.items)
 
 if __name__ == '__main__':
     unittest.main()

@@ -33,6 +33,18 @@
 | 让主对话定时醒来 | 使用 `run-plan` 的「反复检查直到通过」。先检查当前宿主的持久调度能力；没有时使用会话内检查并明确限制。 |
 | 写 SKILL.md | 跑 `/author-skill`。目录按本文件对应技能的章节 |
 
+## 角色默认模型
+
+账号里有哪些模型名无法预先确定，默认全部继承；想分档就用 `wukong-init` 写模型块。
+
+| 角色 | 默认模型 |
+|---|---|
+| 检索 | 继承 |
+| 规划 | 继承 |
+| 审查 | 继承 |
+| 测试 | 继承 |
+| 实施 | 继承 |
+
 ## author-skill
 
 按上面的步骤写。文档化的项目位置包括 `.agents/skills/<技能名>/SKILL.md`。个人目录没有在这次核对的 Codex 文档里写成唯一路径时，先放仓库里的 `skills/<技能名>/SKILL.md`，并告诉用户。
@@ -43,17 +55,17 @@
 
 ## how
 
-探索用内置 `explorer`。讲解用通用智能体，需要换模型时在提示词里点名这次账号里真有的模型。复杂情况写成：Spawn one explorer subagent per angle. Wait for all, then spawn one explainer. 点不出两个不同模型时，说一句这次没有换模型。提示词里的「不要改文件」不会变成单独的只读沙箱。
+探索用内置 `explorer`（检索角色），讲解用通用智能体（规划角色），模型按[公共派发规则](../../run-plan/references/subagents.md#模型)取到才点名。复杂情况写成：Spawn one explorer subagent per angle. Wait for all, then spawn one explainer. 点不出两个不同模型时，说一句这次没有换模型。提示词里的「不要改文件」不会变成单独的只读沙箱。
 
 ## reflect
 
-提示词写成：Spawn three subagents. Judgment and divergent use model \<判断模型\>. Tooling uses model \<写代码模型\>. Wait for all three. Then spawn one synthesizer on the judgment model. 自定义智能体继承父级 MCP。提示词可以要求审查者不要改 skill 文件；这不会变成单独的只读沙箱。模型名用这次账号里真有的。
+提示词写成：Spawn three subagents. Judgment and divergent use model \<规划角色模型\>. Tooling uses model \<审查角色模型\>. Wait for all three. Then spawn one synthesizer on the planning model. 取到 `继承` 的角色不写 uses model 这一句。自定义智能体继承父级 MCP。提示词可以要求审查者不要改 skill 文件；这不会变成单独的只读沙箱。模型名用这次账号里真有的。
 
 ## Codex 怎么指定模型
 
 这里说的是本地 Codex（CLI、IDE、桌面应用）。ChatGPT Work 是另一套托管环境，不要把它的界面套过来。官方文档：[Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)、[配置进阶](https://learn.chatgpt.com/docs/config-file/config-advanced)。没有带 `model` 参数的独立 `Task` 工具。
 
-默认不点名模型，子智能体继承父级。检索、规划、审查、测试四个角色按[公共派发规则](../../run-plan/references/subagents.md#模型)取模型和档位，在提示词里点名（“uses model \<模型\> with model_reasoning_effort \<档位\>”）；模型是 `继承` 时只点名档位。用户本次指定模型时以用户为准。模型名必须是这次账号里真有的，档位只写该模型支持的。
+默认不点名模型，子智能体继承父级。检索、规划、审查、测试、实施五个角色按[公共派发规则](../../run-plan/references/subagents.md#模型)取模型和档位，在提示词里点名（“uses model \<模型\> with model_reasoning_effort \<档位\>”）；模型是 `继承` 时只点名档位。用户本次指定模型时以用户为准。模型名必须是这次账号里真有的，档位只写该模型支持的。
 
 用户自己写的自定义智能体放 `~/.codex/agents/<name>.toml`（设过 `CODEX_HOME` 就用那个目录），必填 `name`、`description`、`developer_instructions`，可写 `model` 和 `model_reasoning_effort`；文件里的值优先于口头点名。自定义智能体继承父级的权限、provider 和 MCP，文件里不能改这些。内置 `worker` 做实现，`explorer` 做读得多的探索，`default` 是通用兜底。
 
@@ -61,7 +73,7 @@
 
 ## run-plan：并行群体作战
 
-提示词写成：Spawn N subagents in parallel. Wait for all of them, then summarize. 需要换模型时写 “each uses model \<模型\> with model_reasoning_effort \<档位\>”，点名这次账号里真有的较快模型。文档举例 `gpt-6-luna` 只在账号有它时才用。
+提示词写成：Spawn N subagents in parallel. Wait for all of them, then summarize. 写代码的工作者是实施角色，验证工作者是测试角色，按公共派发规则取到模型时写 “each uses model \<模型\> with model_reasoning_effort \<档位\>”。模型名必须是这次账号里真有的。
 
 从非默认分支开始时，把 SHA 写在提示词里。未核实：有没有把子智能体放到另一台机器的参数。子智能体文档只写了跟父级同一套沙箱。并发很多时，看 `[agents].max_concurrent_threads_per_session`，不写则由 Codex 自己选默认。
 
@@ -71,11 +83,11 @@
 
 ## why
 
-自定义智能体继承父级的 MCP，文件里不能改 MCP。调查可以点名内置 `explorer`。提示词写成：Spawn one subagent per evidence source. Wait for all, then spawn one synthesizer. Do not edit files. 需要换模型时点名这次账号里真有的模型。提示词禁止改文件，不会变成单独的只读沙箱。
+自定义智能体继承父级的 MCP，文件里不能改 MCP。调查（检索角色）可以点名内置 `explorer`，综合是规划角色。提示词写成：Spawn one subagent per evidence source. Wait for all, then spawn one synthesizer. Do not edit files. 按公共派发规则取到模型才点名。提示词禁止改文件，不会变成单独的只读沙箱。
 
 ## worklog
 
-提示词里点名另一个这次账号里真有的模型，或点名一个已经写好、模型不同的自定义智能体。`default_subagent_model` 拉不开系列。
+审查角色，必须和父会话不同系列：点名另一个这次账号里真有的模型，或点名一个已经写好、模型不同的自定义智能体。`default_subagent_model` 拉不开系列。
 
 ## deslop：注释审查子代理
 

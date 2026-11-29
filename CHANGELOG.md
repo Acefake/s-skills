@@ -8,6 +8,11 @@
 - 会话开始钩子新增学习提醒：本地日志里自上次 `/reflect --me` 查看以来新增的纠正和偏好满 5 条时，在新会话启动时提示一句可运行 `/reflect --me`；看过但没写规则也会重新计数；提醒过后 7 天内不再重复。不派子代理、不自动写规则，关闭日志或个人规则时不提醒。
 - `/reflect --me` 写入规则后，下次归纳从本次查看时算起，审阅草稿期间新增的纠正不再被跳过。覆盖 Claude Code 与 Codex。
 
+- 子代理模型分三层，各只写一处：角色定义在 `run-plan/references/subagents.md`，各宿主的「角色默认模型」表在平台参考里，`wukong-init` 的模型块按需覆盖。没配模型块也会分档（Claude Code：检索 `haiku`、规划与审查 `opus`、测试 `sonnet`），技能里不再写死模型名，消除 `wukong-swarm` 与群体作战派发、`why`/`reflect` 默认值之间的矛盾。
+- 新增可选角色「实施」（实现者、修复者、写代码的群体工作者），默认继承当前会话模型，旧模型块不会被判为缺失。检索、测试、实施用较弱模型时，同一件事失败或被打回 2 次，第 3 次换回父会话模型。
+- `check_marketplace.py` 新增检查：技能正文出现模型名、角色表与 `models.py` 不一致、宿主默认表缺角色时报错。
+- 新增 `docs/architecture/wukong-agent-team.html` 子代理编排架构图。
+
 ## 1.0.41
 
 - 简化 11 个较长技能名称（总数仍为 38，5 个 `wukong-*` 与 `prompt-sharpen` 保持不变）：`brainstorming` → `spec`、`writing-plans` → `write-plan`、`executing-plans` → `run-plan`、`systematic-debugging` → `debug`、`e2e-testing` → `e2e`、`requesting-code-review` → `ask-review`、`receiving-code-review` → `fix-review`、`refactor-architecture` → `refactor`、`show-me-your-work` → `worklog`、`technical-writing` → `tech-doc`、`remotion-create` → `remotion`。旧名记入 `RETIRED_SKILLS` 与 `RENAMES.md`，并冻结上一版全局指令为 `full-instructions-v11.txt` 以支持旧配置平滑迁移。

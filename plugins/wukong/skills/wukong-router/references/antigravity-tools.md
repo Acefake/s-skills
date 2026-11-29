@@ -37,7 +37,19 @@ Antigravity 原生识别本仓库的 `plugins/wukong`（`plugin.json`、`rules/A
 
 ## 专项技能派发
 
-子代理模型按[公共派发规则](../../run-plan/references/subagents.md#模型)取四角色模型块；没有模型块时默认映射：`检索` 用 `flash_lite` 或 `flash`，`规划` / `审查` 用 `pro`，`测试` 用 `flash`，写代码实现者保持 `inherit`。
+子代理模型按[公共派发规则](../../run-plan/references/subagents.md#模型)取。
+
+### 角色默认模型
+
+没有模型块或模型块缺这一行时用下表，值写在 `invoke_subagent` 的 `Model` 参数。
+
+| 角色 | 默认模型 |
+|---|---|
+| 检索 | `flash_lite`（不可用时 `flash`） |
+| 规划 | `pro` |
+| 审查 | `pro` |
+| 测试 | `flash` |
+| 实施 | `inherit` |
 
 - **deslop（注释审查子代理）**：`invoke_subagent`，`TypeName: "research"`，提示词写明先读 `skills/deslop/references/comment-sicko.md`，再审目标范围并只返回报告。
 - **how / why**：`how` 探索者用 `research`（`检索` 角色），`why` 调查者需要 MCP 时用 `self` 并在提示词里禁止写文件；讲解者与综合者用 `self`（`规划` 角色）。

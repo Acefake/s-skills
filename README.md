@@ -61,7 +61,7 @@ agy plugin install ./plugins/wukong                                             
 首次安装后点名一次 `wukong-init`（`/wukong:wukong-init`），确认预览后再写入：
 
 - **全局规则**：Codex 写入 `~/.codex/AGENTS.md`，Claude Code 写入 `~/.claude/CLAUDE.md`，Antigravity 随插件自带 `rules/AGENTS.md`（仅把模型块与个人块写入 `~/.gemini/config/AGENTS.md`）。规则正文见 [AGENTS.md](plugins/wukong/AGENTS.md)。
-- **四角色子代理模型**：按当前宿主可用模型匹配检索、规划、审查、测试四个角色与推理档位；写代码的子代理默认继承当前会话模型。
+- **角色子代理模型**：检索、规划、审查、测试、实施五个角色，每个宿主有一张默认模型表，不配置也会分档（如 Claude Code 检索用 haiku、评审用 opus）；`wukong-init` 可按需覆盖。写代码的「实施」默认继承当前会话模型，便宜模型失败两次自动换回主模型。
 
 Codex 手动注册过钩子时，升级后运行 `python <插件目录>/skills/wukong-init/scripts/codex_hooks.py` 检查并按提示 `--apply` 更新路径。
 
@@ -122,7 +122,7 @@ Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写�
 | 技能 | 调用 | 用途 |
 |---|---|---|
 | `wukong-router` | 自动 | 拿不准或跨模块时先查路由，同时定验证档位 |
-| `wukong-init` | 点名 | 同步全局规则并配置四角色子代理模型与推理档位 |
+| `wukong-init` | 点名 | 同步全局规则，按需覆盖各角色的子代理模型与推理档位 |
 
 ### 工作模式（4）
 

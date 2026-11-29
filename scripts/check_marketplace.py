@@ -500,6 +500,69 @@ def check_panorama(problems: Problems) -> None:
         problems.add(f"wukong-panorama.html footnote does not report 共 {expected_total} 个技能")
 
 
+MODEL_NAME = re.compile(r"`(opus|sonnet|haiku|fable|flash_lite|flash|pro)(?:（[a-z]+）)?`")
+# 模型名只许出现在这几处：宿主默认表所在的平台参考、派发规则、初始化说明。
+MODEL_NAME_ALLOWED = (
+    "skills/wukong-router/references/claude-code-tools.md",
+    "skills/wukong-router/references/codex-tools.md",
+    "skills/wukong-router/references/antigravity-tools.md",
+    "skills/run-plan/references/subagents.md",
+    "skills/wukong-init/SKILL.md",
+)
+ROLE_TABLE_HEADER = re.compile(r"^\|\s*角色\s*\|\s*适用的子代理\s*\|", re.M)
+
+
+def model_name_problems(label: str, text: str) -> list[str]:
+    """Report model names written into a skill instead of a role."""
+    return [f"{label}:{number}: model name {match.group(1)!r} outside the role default tables; name the role instead"
+            for number, line in enumerate(text.splitlines(), 1) for match in MODEL_NAME.finditer(line)]
+
+
+def role_table(text: str) -> list[str]:
+    """Return the first column of the role table in run-plan/references/subagents.md."""
+    header = ROLE_TABLE_HEADER.search(text)
+    if not header:
+        return []
+    roles = []
+    for line in text[header.start():].splitlines()[2:]:
+        if not line.startswith("|"):
+            break
+        roles.append(line.strip("|").split("|")[0].strip())
+    return roles
+
+
+def load_models_module():
+    import importlib.util
+    path = ROOT / "plugins/wukong/skills/wukong-init/scripts/models.py"
+    spec = importlib.util.spec_from_file_location("wukong_models_check", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_subagent_models(problems: Problems) -> None:
+    plugin = ROOT / "plugins/wukong"
+    for path in sorted((plugin / "skills").rglob("*.md")):
+        relative = path.relative_to(plugin).as_posix()
+        if relative in MODEL_NAME_ALLOWED:
+            continue
+        for problem in model_name_problems(relative, path.read_text(encoding="utf-8")):
+            problems.add(problem)
+    models = load_models_module()
+    documented = role_table((plugin / "skills/run-plan/references/subagents.md").read_text(encoding="utf-8"))
+    if documented != list(models.ROLES):
+        problems.add(f"subagents.md role table {documented} does not match models.py ROLES {list(models.ROLES)}")
+    for host in models.HOSTS:
+        try:
+            defaults = models.host_defaults(host)
+        except models.ConfigurationError as error:
+            problems.add(f"{host}-tools.md: {error}")
+            continue
+        missing = [role for role in models.ROLES if role not in defaults]
+        if missing:
+            problems.add(f"{host}-tools.md: 角色默认模型 table misses {', '.join(missing)}")
+
+
 def main() -> int:
     problems = Problems()
     try:
@@ -513,6 +576,7 @@ def main() -> int:
         check_supported_hosts(problems)
         check_trigger_cases(problems)
         check_panorama(problems)
+        check_subagent_models(problems)
         for problem in context_budget.problems():
             problems.add(problem)
     except FileNotFoundError as exc:
