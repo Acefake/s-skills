@@ -31,7 +31,7 @@
 | 向用户提问的工具 | `AskUserQuestion` |
 | 后台运行和取结果 | `run_in_background: true`（新版默认就是后台）；做完会通知主对话。专门取结果的工具名不确定，按本软件实际工具来 |
 | 指定模型 | `model` 只能写这次 `Agent` 定义里列出的取值（本会话验证过：`sonnet`、`opus`、`haiku`、`fable`；带括号如 `sonnet（medium）` 会被 `InputValidationError` 拒绝）。完整模型 ID 是否可用以工具定义为准，定义里没有就不要写；不写就继承父级 |
-| 指定推理档位 | `effort` 字段（`low`、`medium`、`high`、`xhigh`、`max`），只有这次会话的 `Agent` 定义里有这个字段才传。按[公共派发规则](../../run-plan/references/subagents.md#模型)取角色档位，**每次派检索、规划、审查、测试都要传**，不传时子代理用工具默认档，不是父会话的档。实施角色和其他子代理不传 |
+| 指定推理档位 | `effort` 字段（`low`、`medium`、`high`、`xhigh`、`max`），只有这次会话的 `Agent` 定义里有这个字段才传。按[公共派发规则](../../run-plan/references/subagents.md#模型)取角色档位，**每次派检索、规划、审查、测试都要传**，不传时子代理用工具默认档，不是父会话的档。实施角色只在模型块那一行写了括号档位时才传，其他子代理不传 |
 | 子智能体在哪里跑 | 不确定有没有云端参数。没有就在本机跑，SHA 写在任务说明里 |
 | 让主对话定时醒来 | 使用 `run-plan` 的「反复检查直到通过」。先检查当前宿主的持久调度能力；没有时使用会话内检查并明确限制。 |
 | 写 SKILL.md | 跑 `/author-skill`。个人 skill 可以放在 `~/.claude/skills/<名字>/SKILL.md` |
@@ -48,7 +48,7 @@
 | 测试 | `sonnet` |
 | 实施 | 继承 |
 
-`worklog` 复看要和父会话不同系列：取到的模型与父会话相同时，父会话是 `opus` 就用 `sonnet`，其他情况用 `opus`。
+`worklog` 复看要和父会话不同：取到的模型名与父会话相同时，父会话是 `opus` 就用 `sonnet`，其他情况用 `opus`。
 
 ## author-skill
 

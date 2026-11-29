@@ -1,11 +1,13 @@
 """wukong-init 的子代理模型块：只动自己的标记段，可重复执行。"""
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'plugins/wukong/skills/wukong-init/scripts'
@@ -42,11 +44,40 @@ class ModelBlockTest(unittest.TestCase):
         self.assertNotIn('实施', body)
         self.assertIn('实施: sonnet', models.render('claude-code', {**CHOICES, '实施': 'sonnet'}))
         self.sync()
+        env = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME')}
         out = subprocess.run([sys.executable, str(SCRIPTS / 'models.py'), '--host', 'claude-code', '--show', '--home', str(self.home)],
-                             capture_output=True, text=True, timeout=30)
+                             capture_output=True, text=True, timeout=30, env=env)
         data = json.loads(out.stdout)
         self.assertEqual((out.returncode, data['status']), (0, 'configured'))
         self.assertEqual(data['resolved']['实施'], {'model': None, 'effort': None})
+
+    def test_host_default_table_parsing_edges(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(models, 'REFERENCES', Path(tmp)):
+            (Path(tmp) / 'codex-tools.md').write_text('## 别的\n\n| 检索 | `x` |\n', encoding='utf-8')
+            with self.assertRaises(models.ConfigurationError):
+                models.host_defaults('codex')
+            (Path(tmp) / 'codex-tools.md').write_text(
+                '## 角色默认模型\n\n说明\n\n## 下一节\n\n| 检索 | `wrong` |\n', encoding='utf-8')
+            self.assertEqual(models.host_defaults('codex'), {})
+            (Path(tmp) / 'codex-tools.md').write_text(
+                '### 角色默认模型\n\n| 角色 | 默认模型 |\n|---|---|\n| 检索 | `a`（不可用时 `b`） |\n| 实施 | 继承 |\n\n| 审查 | `late` |\n',
+                encoding='utf-8')
+            self.assertEqual(models.host_defaults('codex'), {'检索': 'a', '实施': '继承'})
+        with mock.patch.object(models, 'REFERENCES', Path('/nonexistent')):
+            self.assertEqual(models.resolve(None, 'codex')['检索'], {'model': None, 'effort': 'medium'})
+
+    def test_inherit_values_and_hosts_without_effort(self):
+        for value in ('继承', 'inherit'):
+            self.assertEqual(models.resolve({**CHOICES, '实施': value}, 'claude-code')['实施'], {'model': None, 'effort': None})
+        self.assertEqual(models.resolve({**CHOICES, '实施': 'sonnet（high）'}, 'claude-code')['实施'], {'model': 'sonnet', 'effort': 'high'})
+        for role, entry in models.resolve(None, 'antigravity').items():
+            self.assertIsNone(entry['effort'], role)
+
+    def test_adding_implementation_row_to_an_existing_block(self):
+        self.sync()
+        self.sync({**CHOICES, '实施': 'sonnet'})
+        self.assertEqual(models.read_models('claude-code', home=self.home)['实施'], 'sonnet')
+        self.assertEqual(self.path.read_text(encoding='utf-8').count(models.MODELS_START), 1)
 
     def test_host_default_tables_fill_missing_rows(self):
         self.assertEqual(models.host_defaults('claude-code'),
@@ -267,12 +298,15 @@ class RoleConsistencyTest(unittest.TestCase):
         self.assertEqual(self.check.model_name_problems('x.md', '讲解用 `opus`，探索用 `haiku（low）`。'),
                          ["x.md:1: model name 'opus' outside the role default tables; name the role instead",
                           "x.md:1: model name 'haiku' outside the role default tables; name the role instead"])
-        self.assertEqual(self.check.model_name_problems('x.md', '`审查: opus（xhigh）` · inheritance · `profile`'), [])
+        self.assertEqual([p.split("'")[1] for p in self.check.model_name_problems('x.md', 'model: "Opus" · `pro`（high）· `flash`')],
+                         ['Opus', 'pro', 'flash'])
+        self.assertEqual(self.check.model_name_problems('x.md', 'inheritance · `profile` · pro 版 · flash 存储 · opusculum'), [])
 
     def test_role_table_matches_models(self):
         text = (ROOT / 'plugins/wukong/skills/run-plan/references/subagents.md').read_text(encoding='utf-8')
         self.assertEqual(self.check.role_table(text), list(models.ROLES))
         self.assertEqual(self.check.role_table('| 角色 | 适用的子代理 | 档 |\n|---|---|---|\n| 甲 | x | y |\n\n| 乙 | z |'), ['甲'])
+        self.assertEqual(self.check.role_table('  | 角色 | 适用的子代理 | 档 |\n  | :-- | --- | --: |\n  | 甲 | x | y |'), ['甲'])
 
     def test_repository_passes_the_role_checks(self):
         problems = self.check.Problems()

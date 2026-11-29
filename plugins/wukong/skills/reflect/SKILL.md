@@ -36,11 +36,11 @@ disable-model-invocation: true
 
 模型按[公共派发规则](../run-plan/references/subagents.md#模型)：判断、发散和综合是「规划」角色，工具视角是「审查」角色。没有模型块时用宿主默认表；软件不能指定模型就不设，继承父会话。宿主拒绝了取到的模型名时按[公共派发规则](../run-plan/references/subagents.md#模型)处理。
 
-| 视角 | 没有模型块、而且软件能指定模型时 | 提示词模板 |
+| 视角 | 角色 | 提示词模板 |
 |---|---|---|
-| 判断（Judgment） | 判断力最强的模型 | `references/judgment-reviewer.md` |
-| 工具（Tooling） | 较快的写代码模型 | `references/tooling-reviewer.md` |
-| 发散（Divergent） | 同判断 | `references/divergent-reviewer.md` |
+| 判断（Judgment） | 规划 | `references/judgment-reviewer.md` |
+| 工具（Tooling） | 审查 | `references/tooling-reviewer.md` |
+| 发散（Divergent） | 规划 | `references/divergent-reviewer.md` |
 
 把每个模板原样传过去，在标明的地方替换成对话记录的路径或摘要。审查者在子智能体的回复正文里返回发现。派不出三个子智能体时，在主对话里按三个视角各写一遍，并说一句没有换模型。
 

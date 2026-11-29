@@ -500,7 +500,8 @@ def check_panorama(problems: Problems) -> None:
         problems.add(f"wukong-panorama.html footnote does not report 共 {expected_total} 个技能")
 
 
-MODEL_NAME = re.compile(r"`(opus|sonnet|haiku|fable|flash_lite|flash|pro)(?:（[a-z]+）)?`")
+# Claude 的名字少见，裸写也算；pro、flash 是常见词，只在反引号里算。
+MODEL_NAME = re.compile(r"\b(opus|sonnet|haiku|fable)\b|`(flash_lite|flash|pro)(?:（[a-z]+）)?`", re.I)
 # 模型名只许出现在这几处：宿主默认表所在的平台参考、派发规则、初始化说明。
 MODEL_NAME_ALLOWED = (
     "skills/wukong-router/references/claude-code-tools.md",
@@ -509,26 +510,34 @@ MODEL_NAME_ALLOWED = (
     "skills/run-plan/references/subagents.md",
     "skills/wukong-init/SKILL.md",
 )
-ROLE_TABLE_HEADER = re.compile(r"^\|\s*角色\s*\|\s*适用的子代理\s*\|", re.M)
+ROLE_TABLE_HEADER = re.compile(r"^[ \t]*\|\s*角色\s*\|\s*适用的子代理\s*\|", re.M)
 
 
 def model_name_problems(label: str, text: str) -> list[str]:
     """Report model names written into a skill instead of a role."""
-    return [f"{label}:{number}: model name {match.group(1)!r} outside the role default tables; name the role instead"
+    return [f"{label}:{number}: model name {(match.group(1) or match.group(2))!r} outside the role default tables; name the role instead"
             for number, line in enumerate(text.splitlines(), 1) for match in MODEL_NAME.finditer(line)]
 
 
-def role_table(text: str) -> list[str]:
-    """Return the first column of the role table in run-plan/references/subagents.md."""
+def role_rows(text: str) -> list[list[str]]:
+    """Return the cells of each row in the role table of run-plan/references/subagents.md."""
     header = ROLE_TABLE_HEADER.search(text)
     if not header:
         return []
-    roles = []
-    for line in text[header.start():].splitlines()[2:]:
+    rows = []
+    for line in text[header.start():].splitlines()[1:]:
+        line = line.strip()
         if not line.startswith("|"):
             break
-        roles.append(line.strip("|").split("|")[0].strip())
-    return roles
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if all(set(cell) <= set("-: ") for cell in cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def role_table(text: str) -> list[str]:
+    return [cells[0] for cells in role_rows(text)]
 
 
 def load_models_module():
@@ -542,14 +551,22 @@ def load_models_module():
 
 def check_subagent_models(problems: Problems) -> None:
     plugin = ROOT / "plugins/wukong"
-    for path in sorted((plugin / "skills").rglob("*.md")):
+    scanned = [*sorted((plugin / "skills").rglob("*.md")), *sorted((plugin / "agents").glob("*.md")),
+               plugin / "HOSTS.md", plugin / "AGENTS.md", plugin / "rules/AGENTS.md", plugin / "AGENTS-snippet.md"]
+    for path in scanned:
+        if not path.is_file():
+            continue
         relative = path.relative_to(plugin).as_posix()
         if relative in MODEL_NAME_ALLOWED:
             continue
         for problem in model_name_problems(relative, path.read_text(encoding="utf-8")):
             problems.add(problem)
     models = load_models_module()
-    documented = role_table((plugin / "skills/run-plan/references/subagents.md").read_text(encoding="utf-8"))
+    rows = role_rows((plugin / "skills/run-plan/references/subagents.md").read_text(encoding="utf-8"))
+    documented = [cells[0] for cells in rows]
+    efforts = {cells[0]: (None if cells[-1] == "不传" else cells[-1]) for cells in rows}
+    if efforts != models.DEFAULT_EFFORTS:
+        problems.add(f"subagents.md default efforts {efforts} do not match models.py DEFAULT_EFFORTS {models.DEFAULT_EFFORTS}")
     if documented != list(models.ROLES):
         problems.add(f"subagents.md role table {documented} does not match models.py ROLES {list(models.ROLES)}")
     for host in models.HOSTS:
