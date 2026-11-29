@@ -7,7 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -314,6 +314,15 @@ class WriteTest(ProfileCase):
         self.assertTrue(self.p.undo('claude-code', home=self.user)['ok'])
         self.assertEqual(self.stored(), [])
 
+    def test_learning_starts_the_next_window_at_the_collect_it_followed(self):
+        refs = self.two_sessions()
+        reviewed = (datetime.now(timezone.utc) - timedelta(minutes=5)).astimezone().isoformat(timespec='seconds')
+        (self.data / 'reviewed.json').write_text(json.dumps({'reviewed': reviewed}), encoding='utf-8')
+        self.apply([draft_rule(refs=refs)])
+        self.assertEqual(self.p.load_profile()['updated'], reviewed)
+        # 不晚于上次 updated 的查看时间不能让窗口停住或倒退，改用当前时间。
+        self.assertGreater(self.p._learned_stamp(self.data, self.p.load_profile()), reviewed)
+
     def test_only_learning_runs_move_the_collect_window(self):
         self.apply([draft_rule(refs=self.two_sessions())])
         learned_at = self.p.load_profile()['updated']
@@ -411,6 +420,10 @@ class CliTest(ProfileCase):
         self.assertFalse((self.data / 'reviewed.json').exists())
 
     def test_cli_collect_marks_a_review_but_keeps_the_window(self):
+        # 固定 updated，collect 的 since 才不会随运行时刻跨秒变化。
+        fixed = (datetime.now(timezone.utc) - timedelta(days=2)).astimezone().isoformat(timespec='seconds')
+        (self.data / 'profile.json').parent.mkdir(parents=True, exist_ok=True)
+        (self.data / 'profile.json').write_text(json.dumps({'schemaVersion': 1, 'updated': fixed, 'enabled': True, 'rules': []}), encoding='utf-8')
         first_id = self.event(age_days=1)
         first = self.run_cli('collect')
         self.assertEqual(first.returncode, 0)

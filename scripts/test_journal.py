@@ -380,6 +380,32 @@ class PendingLessonsTest(JournalCase):
         (self.home / 'reviewed.json').write_text(json.dumps({'reviewed': old}), encoding='utf-8')
         self.assertEqual(self.pending(), 0)
 
+    def test_an_old_review_does_not_widen_the_30_day_window(self):
+        now = time.time()
+        self.add('correction', now - 40 * 86400)
+        self.add('correction', now)
+        old = datetime.fromtimestamp(now - 50 * 86400).astimezone().isoformat(timespec='seconds')
+        (self.home / 'reviewed.json').write_text(json.dumps({'reviewed': old}), encoding='utf-8')
+        self.assertEqual(self.pending(), 1)
+
+    def test_unreadable_profile_means_no_reminder(self):
+        self.add('correction', time.time())
+        (self.home / 'profile.json').write_text('{', encoding='utf-8')
+        self.assertEqual(self.pending(), 0)
+
+    def test_a_shown_reminder_backs_off_for_a_week(self):
+        now = time.time()
+        self.add('correction', now - 100)
+        with mock.patch.dict(os.environ, self.env):
+            self.journal.record_reminder(directory=self.home, now=now - 50)
+        self.assertEqual(self.pending(), 0)
+        with mock.patch.dict(os.environ, self.env):
+            self.assertEqual(self.journal.pending_lessons(directory=self.home, now=now + 8 * 86400), 1)
+        later = datetime.fromtimestamp(now - 10).astimezone().isoformat(timespec='seconds')
+        (self.home / 'reviewed.json').write_text(json.dumps({'reviewed': later}), encoding='utf-8')
+        self.add('explicit', now)
+        self.assertEqual(self.pending(), 1)
+
     def test_without_profile_only_last_30_days_count(self):
         self.add('correction', time.time() - 40 * 24 * 3600)
         self.add('correction', time.time())
@@ -403,6 +429,8 @@ class PendingLessonsTest(JournalCase):
         self.add('explicit', time.time())
         out = json.loads(self.run_script(HOOKS / 'session_check.py', {'hook_event_name': 'SessionStart'}))
         self.assertIn('5 条纠正或偏好', out['hookSpecificOutput']['additionalContext'])
+        again = json.loads(self.run_script(HOOKS / 'session_check.py', {'hook_event_name': 'SessionStart'}))
+        self.assertNotIn('/reflect --me', again['hookSpecificOutput']['additionalContext'])
         for source in ('resume', 'clear', 'compact'):
             out = json.loads(self.run_script(HOOKS / 'session_check.py', {'hook_event_name': 'SessionStart', 'source': source}))
             self.assertNotIn('/reflect --me', out['hookSpecificOutput']['additionalContext'], source)

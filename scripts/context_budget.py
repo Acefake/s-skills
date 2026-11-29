@@ -64,7 +64,7 @@ def measure() -> list[tuple[str, int]]:
     rules = _load(SKILLS / "wukong-init/scripts/global_instructions.py", "wukong_global_instructions")
     parts.append(("global rules (AGENTS.md)", estimate(rules.load_template())))
     session = _load(PLUGIN / "hooks/session_check.py", "wukong_session_check")
-    parts.append(("SessionStart hook line", estimate(session.build_message({"status": "configured", "version": "0.0.0"}))))
+    parts.append(("SessionStart hook line", estimate(session.build_message({"status": "configured", "version": "0.0.0"}, pending=session.LESSON_REMINDER))))
     improve = _load(SKILLS / "prompt-sharpen/scripts/improve_hook.py", "wukong_improve_hook")
     parts.append(("prompt-sharpen note (per message)", estimate(improve.EVALUATION)))
     return parts
