@@ -44,6 +44,33 @@ class ReviewGateTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    @property
+    def reason(self):
+        return gate.REASON.format(role=gate.review_role())
+
+    def test_reason_names_the_review_role(self):
+        self.assertIn('general-purpose', self.reason)
+        with mock.patch.object(gate, 'MODELS', Path('/nonexistent/models.py')):
+            self.assertNotIn('model 传', gate.REASON.format(role=gate.review_role()))
+
+    def test_test_files_do_not_count_toward_size(self):
+        (self.repo / 'cart.js').write_text('export function total(items) {\n  return 1;\n}\n', encoding='utf-8')
+        (self.repo / 'test').mkdir()
+        (self.repo / 'test' / 'cart.test.js').write_text(''.join(f'test{i}();\n' for i in range(30)), encoding='utf-8')
+        self.assertIsNone(self.decide([user('修一下'), call('Edit', file_path='cart.js'), call('Write', file_path='test/cart.test.js')]))
+        for path in ('tests/a.py', 'pkg/foo_test.go', 'test_x.py', 'src/a.spec.ts'):
+            self.assertTrue(gate.is_test(path), path)
+        self.assertFalse(gate.is_test('src/latest.js'))
+
+    def test_background_notification_is_not_a_new_turn(self):
+        self.add_feature()
+        notice = {'type': 'user', 'message': {'role': 'user', 'content': '<task-notification>\n<task-id>x</task-id>done</task-notification>'}}
+        turn = [user('加满减'), call('Edit', file_path='cart.js'), call('Agent', description='只读评审', prompt=''),
+                notice, call('Edit', file_path='cart.js')]
+        self.assertIsNone(self.decide(turn))
+        listed = {'type': 'user', 'message': {'role': 'user', 'content': [{'type': 'text', 'text': '<task-notification>done'}]}}
+        self.assertIsNone(self.decide(turn[:3] + [listed, call('Edit', file_path='cart.js')]))
+
     def git(self, *args):
         subprocess.run(['git', *args], cwd=self.repo, check=True, capture_output=True)
 
@@ -59,7 +86,7 @@ class ReviewGateTest(unittest.TestCase):
     def test_new_export_without_review_is_blocked_once(self):
         self.add_feature()
         turn = [user('加满减'), call('Edit', file_path=str(self.repo / 'cart.js')), tool_result()]
-        self.assertEqual(self.decide(turn), gate.REASON)
+        self.assertEqual(self.decide(turn), self.reason)
         self.assertIsNone(self.decide(turn, stop_hook_active=True))
 
     def test_dispatched_review_passes(self):
@@ -76,14 +103,14 @@ class ReviewGateTest(unittest.TestCase):
 
     def test_large_change_written_through_bash_is_blocked(self):
         (self.repo / 'util.js').write_text(''.join(f'const a{i} = {i};\n' for i in range(12)), encoding='utf-8')
-        self.assertEqual(self.decide([user('加工具'), call('Bash', command="cat > util.js <<'EOF'\n...\nEOF")]), gate.REASON)
+        self.assertEqual(self.decide([user('加工具'), call('Bash', command="cat > util.js <<'EOF'\n...\nEOF")]), self.reason)
 
     def test_only_the_current_turn_counts(self):
         self.add_feature()
         earlier = [user('加满减'), call('Edit', file_path='cart.js'), call('Agent', description='评审', prompt='')]
         # 上一轮派过评审不算这一轮；这一轮没动代码也不拦。
         self.assertIsNone(self.decide(earlier + [user('解释一下'), call('Read', file_path='cart.js')]))
-        self.assertEqual(self.decide(earlier + [user('再改改'), call('Edit', file_path='cart.js')]), gate.REASON)
+        self.assertEqual(self.decide(earlier + [user('再改改'), call('Edit', file_path='cart.js')]), self.reason)
         # 子代理自己的编辑不算主线程改了代码。
         self.assertIsNone(self.decide([user('看看'), call('Edit', sidechain=True, file_path='cart.js')]))
 
@@ -95,7 +122,7 @@ class ReviewGateTest(unittest.TestCase):
             self.assertIsNone(gate.decide(data))
             entries.append(call('Write', file_path='b.py'))
             self.transcript.write_text('\n'.join(json.dumps(e) for e in entries), encoding='utf-8')
-            self.assertEqual(gate.decide(data), gate.REASON)
+            self.assertEqual(gate.decide(data), self.reason)
 
     def test_switch_and_bad_input_are_silent(self):
         self.add_feature()
@@ -115,7 +142,7 @@ class ReviewGateTest(unittest.TestCase):
                    'stop_hook_active': False}
         result = subprocess.run([sys.executable, '-I', str(GATE)], input=json.dumps(payload).encode('utf-8'),
                                 capture_output=True, timeout=20, env=dict(os.environ, WUKONG_REVIEW_GATE='1'))
-        self.assertEqual(json.loads(result.stdout), {'decision': 'block', 'reason': gate.REASON})
+        self.assertEqual(json.loads(result.stdout), {'decision': 'block', 'reason': self.reason})
 
 
 if __name__ == '__main__':
