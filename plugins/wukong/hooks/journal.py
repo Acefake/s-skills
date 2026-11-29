@@ -314,6 +314,45 @@ def record(data):
         pass
 
 
+def pending_lessons(directory=None, now=None):
+    """Count corrections and explicit preferences not yet distilled by reflect --me.
+
+    Counts events after profile.json's ``updated`` stamp (or the last 30 days when
+    there is none), matching where ``profile.py collect`` starts. Read-only; returns
+    0 when the journal or personal rules are turned off, or on any error.
+    """
+    try:
+        if not enabled() or sqlite3 is None:
+            return 0
+        directory = directory or journal_dir()
+        path = directory / "journal.db"
+        if not path.exists():
+            return 0
+        since = None
+        profile_path = directory / "profile.json"
+        if profile_path.exists():
+            profile = json.loads(profile_path.read_text(encoding="utf-8"))
+            if isinstance(profile, dict):
+                if profile.get("enabled") is False:
+                    return 0
+                stamp = profile.get("updated")
+                if stamp:
+                    since = datetime.fromisoformat(stamp)
+                    if since.tzinfo is None:
+                        since = since.replace(tzinfo=timezone.utc)
+        now = time.time() if now is None else now
+        at = int(since.timestamp()) if since else int(now) - 30 * 24 * 3600
+        conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=LOCK_TIMEOUT)
+        try:
+            return conn.execute(
+                "SELECT count(*) FROM events WHERE event IN ('correction', 'explicit') AND at >= ?", (at,)
+            ).fetchone()[0]
+        finally:
+            conn.close()
+    except Exception:
+        return 0
+
+
 def dump(limit=200, directory=None, out=sys.stdout):
     path = (directory or journal_dir()) / "journal.db"
     if sqlite3 is None or not path.exists():

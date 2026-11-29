@@ -338,5 +338,46 @@ class DumpTest(JournalCase):
         self.assertEqual(self.run_script(HOOKS / 'journal.py', {}, args=('--dump',)), '')
 
 
+class PendingLessonsTest(JournalCase):
+    def add(self, event, at):
+        self.journal.append({'at': int(at), 'ts': 'x', 'event': event, 'text': 't'}, directory=self.home)
+
+    def pending(self):
+        with mock.patch.dict(os.environ, self.env):
+            return self.journal.pending_lessons(directory=self.home)
+
+    def test_counts_corrections_and_preferences_since_last_update(self):
+        now = time.time()
+        for event in ('correction', 'explicit', 'task', 'correction'):
+            self.add(event, now)
+        self.assertEqual(self.pending(), 3)
+        stamp = datetime.fromtimestamp(now + 10).astimezone().isoformat(timespec='seconds')
+        (self.home / 'profile.json').write_text(json.dumps({'updated': stamp, 'enabled': True, 'rules': []}), encoding='utf-8')
+        self.assertEqual(self.pending(), 0)
+
+    def test_without_profile_only_last_30_days_count(self):
+        self.add('correction', time.time() - 40 * 24 * 3600)
+        self.add('correction', time.time())
+        self.assertEqual(self.pending(), 1)
+
+    def test_off_switches_and_missing_journal_yield_zero(self):
+        self.assertEqual(self.pending(), 0)
+        self.add('correction', time.time())
+        (self.home / 'profile.json').write_text(json.dumps({'updated': None, 'enabled': False, 'rules': []}), encoding='utf-8')
+        self.assertEqual(self.pending(), 0)
+        (self.home / 'profile.json').unlink()
+        with mock.patch.dict(os.environ, dict(self.env, WUKONG_JOURNAL='0')):
+            self.assertEqual(self.journal.pending_lessons(directory=self.home), 0)
+
+    def test_session_hook_reminds_once_threshold_is_reached(self):
+        for _ in range(4):
+            self.add('correction', time.time())
+        out = json.loads(self.run_script(HOOKS / 'session_check.py', {'hook_event_name': 'SessionStart'}))
+        self.assertNotIn('/reflect --me', out['hookSpecificOutput']['additionalContext'])
+        self.add('explicit', time.time())
+        out = json.loads(self.run_script(HOOKS / 'session_check.py', {'hook_event_name': 'SessionStart'}))
+        self.assertIn('5 条纠正或偏好', out['hookSpecificOutput']['additionalContext'])
+
+
 if __name__ == '__main__':
     unittest.main()

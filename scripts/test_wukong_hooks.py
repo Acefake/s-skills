@@ -179,6 +179,13 @@ class SessionCheckTest(unittest.TestCase):
             self.assertIn('wukong 9.9.9（ROOT）', message)
             self.assertIn(text, message)
 
+    def test_lesson_reminder_only_at_threshold(self):
+        check = {'status': 'configured', 'version': '9.9.9'}
+        self.assertNotIn('/reflect --me', self.check.build_message(check, root='ROOT', pending=4))
+        message = self.check.build_message(check, root='ROOT', pending=7)
+        self.assertIn('7 条纠正或偏好', message)
+        self.assertIn('/reflect --me', message)
+
     def test_unreadable_check_says_so_and_still_names_the_version(self):
         for broken in (None, {'status': 'error'}, {}):
             message = self.check.build_message(broken, root='ROOT', version='1.2.3')
