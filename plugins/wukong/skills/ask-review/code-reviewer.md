@@ -84,7 +84,9 @@ Subagent (available read-only reviewer role):
 
     ## Calibration
 
-    Categorize issues by actual severity. Not everything is Critical.
+    First read skills/ask-review/references/review-standard.md in the wukong plugin:
+    it defines the angles, P0/P1/P2 severity, and what each finding must state.
+    Categorize issues by actual severity. Not everything is P0.
     Acknowledge what was done well before listing issues — accurate praise
     helps the implementer trust the rest of the feedback.
 
@@ -100,13 +102,13 @@ Subagent (available read-only reviewer role):
 
     ### Issues
 
-    #### Critical (Must Fix)
+    #### P0 阻塞 (Must Fix)
     [Bugs, security issues, data loss risks, broken functionality]
 
-    #### Important (Should Fix)
+    #### P1 应修 (Should Fix)
     [Architecture problems, missing features, poor error handling, test gaps]
 
-    #### Minor (Nice to Have)
+    #### P2 建议 (Nice to Have)
     [Code style, optimization opportunities, documentation polish]
 
     For each issue:
@@ -135,7 +137,7 @@ Subagent (available read-only reviewer role):
 
     **DON'T:**
     - Say "looks good" without checking
-    - Mark nitpicks as Critical
+    - Mark nitpicks as P0
     - Give feedback on code you didn't actually read
     - Be vague ("improve error handling")
     - Avoid giving a clear verdict
@@ -147,7 +149,7 @@ Subagent (available read-only reviewer role):
 - `[BASE_SHA]` — 起始提交
 - `[HEAD_SHA]` — 结束提交
 
-**评审者返回：** 优点、问题（Critical / Important / Minor）、建议、评估
+**评审者返回：** 优点、问题（P0 / P1 / P2）、建议、评估
 
 ## 示例输出
 
@@ -159,7 +161,7 @@ Subagent (available read-only reviewer role):
 
 ### Issues
 
-#### Important
+#### P1 应修
 1. **Missing help text in CLI wrapper**
    - File: index-conversations:1-31
    - Issue: No --help flag, users won't discover --concurrency
@@ -170,7 +172,7 @@ Subagent (available read-only reviewer role):
    - Issue: Invalid dates silently return no results
    - Fix: Validate ISO format, throw error with example
 
-#### Minor
+#### P2 建议
 1. **Progress indicators**
    - File: indexer.ts:130
    - Issue: No "X of Y" counter for long operations
@@ -184,5 +186,5 @@ Subagent (available read-only reviewer role):
 
 **Ready to merge: With fixes**
 
-**Reasoning:** Core implementation is solid with good architecture and tests. Important issues (help text, date validation) are easily fixed and don't affect core functionality.
+**Reasoning:** Core implementation is solid with good architecture and tests. P1 issues (help text, date validation) are easily fixed and don't affect core functionality.
 ```

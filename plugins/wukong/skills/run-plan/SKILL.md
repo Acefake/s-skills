@@ -34,7 +34,7 @@ T3 Code 中先读 [T3 编排参考](../wukong-router/references/t3-code-tools.md
 
 1. 读计划，记下上下文和全局约束，建待办与[进度台账](references/progress-ledger.md)。派任务 1 前先做[计划预检](references/preflight-plan-review.md)。
 2. 每项任务：按 [implementer-prompt.md](implementer-prompt.md) 派实现者；它提问就答，再重新派。实现者回报后按[状态处理](references/implementer-status.md)。
-3. 写差异文件，按 [task-reviewer-prompt.md](task-reviewer-prompt.md) 派评审。有 Critical 或 Important 发现就派修复者，修完重新评审，直到规格符合且质量通过。通过后在待办和台账里标完成。
+3. 写差异文件，按 [task-reviewer-prompt.md](task-reviewer-prompt.md) 派评审。有 P0 或 P1 发现就派修复者，修完重新评审，直到规格符合且质量通过。通过后在待办和台账里标完成。
 4. 全部任务完成后，用 `ask-review` 的 [code-reviewer.md](../ask-review/code-reviewer.md) 做终审，再按 `commit-pr` 的分支收尾。
 
 要点：

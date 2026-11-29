@@ -59,10 +59,10 @@ git diff --cached
 - `{HEAD_SHA}` - 结束提交
 - `{WORKING_TREE_FILES_AND_CONTENTS}` - 暂存、未暂存及相关新文件的实际内容，注明与任务的关系；无补充时明确写无
 
-**3. 按反馈行动：**
-- 立刻修复 Critical 问题
-- 继续之前先修复 Important 问题
-- 把 Minor 问题记下来以后处理
+**3. 按反馈行动**（分级见[评审标准](references/review-standard.md)）：
+- 立刻修复 P0 问题
+- 继续之前先修复 P1 问题
+- 把 P2 问题记下来以后处理
 - 如果评审者错了，提出异议（附上理由）
 
 ## 示例
@@ -84,8 +84,8 @@ HEAD_SHA=$(git rev-parse HEAD)
 [Subagent returns]:
   Strengths: Clean architecture, real tests
   Issues:
-    Important: Missing progress indicators
-    Minor: Magic number (100) for reporting interval
+    P1: Missing progress indicators
+    P2: Magic number (100) for reporting interval
   Assessment: Ready to proceed
 
 You: [Fix progress indicators]
@@ -111,8 +111,8 @@ You: [Fix progress indicators]
 
 **绝不：**
 - 因为「很简单」就跳过评审
-- 忽视 Critical 问题
-- 带着未修复的 Important 问题继续
+- 忽视 P0 问题
+- 带着未修复的 P1 问题继续
 - 与有效的技术反馈争论
 
 **如果评审者错了：**
