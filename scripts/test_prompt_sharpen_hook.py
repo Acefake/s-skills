@@ -3,7 +3,9 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -205,6 +207,39 @@ class PromptSharpenHookTest(unittest.TestCase):
             self.assertIn('状态日志：开启', text)
             self.assertIn('injected', text)
             self.assertIn('skipped:prefix', text)
+
+    def test_full_note_once_per_session_then_short(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('improve_hook_session', HOOK)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {'WUKONG_HOME': tmp}):
+            event = lambda sid, text='把登录页的报错提示改清楚一点': {'prompt': text, 'session_id': sid}
+            self.assertEqual(mod.classify_evaluation(event('s1')), (mod.EVALUATION, 'injected'))
+            self.assertEqual(mod.classify_evaluation(event('s1')), (mod.EVALUATION_SHORT, 'injected:short'))
+            self.assertEqual(mod.classify_evaluation(event('s2'))[1], 'injected')
+            # 跳过的消息不占用"第一次"。
+            self.assertEqual(mod.classify_evaluation(event('s3', '继续'))[1], 'skipped:confirmation')
+            self.assertEqual(mod.classify_evaluation(event('s3'))[1], 'injected')
+            # 没有会话 id 时每条都给完整说明。
+            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点'})[1], 'injected')
+            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点', 'conversationId': 'c1'})[1], 'injected')
+            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点', 'conversationId': 'c1'})[1], 'injected:short')
+            # 奇怪的 id 不会逃出目录，过期标记会被清掉。
+            self.assertTrue(mod.first_evaluation_in_session('../../etc/x'))
+            self.assertEqual(sorted(p.name for p in (Path(tmp) / 'prompt-sessions').iterdir())[0], '.._.._etc_x')
+            old = Path(tmp) / 'prompt-sessions' / 's1'
+            os.utime(old, (0, 0))
+            mod.first_evaluation_in_session('fresh')
+            self.assertFalse(old.exists())
+        # 标记目录写不了时退回完整说明。
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / 'file'
+            blocker.write_text('x', encoding='utf-8')
+            self.assertTrue(mod.first_evaluation_in_session('s1', directory=blocker / 'sub'))
+            self.assertTrue(mod.first_evaluation_in_session('s1', directory=blocker / 'sub'))
+        self.assertLess(len(mod.EVALUATION_SHORT), len(mod.EVALUATION) // 3)
+        self.assertIn('wukong:prompt-sharpen', mod.EVALUATION_SHORT)
 
     def test_status_log_disabled_trimming_and_corrupt_lines(self):
         import importlib.util

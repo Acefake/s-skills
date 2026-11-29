@@ -61,6 +61,9 @@ EVALUATION = (
     "信息足够、事实问答或对既定方案的确认直接执行；"
     "bug 走 debug、新功能走 spec，不重复澄清。"
 )
+# 同一会话第二条起只附这一句：完整说明已在上下文里，每条重复会让长会话多出几千 token。
+EVALUATION_SHORT = "提示词评估同上：有关键缺口先点明再加载 wukong:prompt-sharpen，信息足够就直接做。"
+SESSION_SEEN_DAYS = 7
 USER_NOTICE = "[wukong] prompt-sharpen：需求可能不够具体，已提醒先澄清"
 
 # 只决定要不要给用户显示一行提示，不改给模型的评估说明（它保持定长）；判断很粗，模型照常自己评估。
@@ -248,6 +251,42 @@ def format_hook_status(limit=10, path=None):
     return "\n".join(rows)
 
 
+def session_marker_dir():
+    home = os.environ.get("WUKONG_HOME")
+    return (Path(home) if home else Path.home() / ".wukong") / "prompt-sessions"
+
+
+def first_evaluation_in_session(session_id, directory=None):
+    """
+    记下本会话已注入过完整说明；返回这是不是第一次
+    @param session_id 宿主给的会话 id，空则一律当第一次
+    @returns 是第一次（或无法判断）时为 True
+    """
+    if not session_id:
+        return True
+    try:
+        folder = directory or session_marker_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        _restrict_path_mode(folder, 0o700)
+        name = re.sub(r"[^A-Za-z0-9_.-]", "_", str(session_id))[:120]
+        marker = folder / name
+        try:
+            fd = os.open(str(marker), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            return False
+        os.close(fd)
+        cutoff = time.time() - SESSION_SEEN_DAYS * 86400
+        for old in folder.iterdir():
+            try:
+                if old.stat().st_mtime < cutoff:
+                    old.unlink()
+            except OSError:
+                pass
+        return True
+    except Exception:
+        return True
+
+
 def classify_evaluation(data):
     """Return (evaluation_text, outcome_reason) for a user prompt payload."""
     prompt = extract_user_prompt(data.get("prompt", ""))
@@ -262,6 +301,8 @@ def classify_evaluation(data):
     compact = "".join(prompt.split())
     if len(compact) <= SHORT_LIMIT:
         return "", "skipped:short"
+    if not first_evaluation_in_session(data.get("session_id") or data.get("conversationId")):
+        return EVALUATION_SHORT, "injected:short"
     return EVALUATION, "injected"
 
 
