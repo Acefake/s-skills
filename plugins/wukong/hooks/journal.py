@@ -317,8 +317,9 @@ def record(data):
 def pending_lessons(directory=None, now=None):
     """Count corrections and explicit preferences not yet distilled by reflect --me.
 
-    Counts events after profile.json's ``updated`` stamp (or the last 30 days when
-    there is none), matching where ``profile.py collect`` starts. Read-only; returns
+    Counts events after the later of profile.json's ``updated`` (where ``profile.py
+    collect`` starts) and reviewed.json's ``reviewed`` (the last --me run, even one
+    that wrote nothing), or the last 30 days when neither exists. Read-only; returns
     0 when the journal or personal rules are turned off, or on any error.
     """
     try:
@@ -328,20 +329,19 @@ def pending_lessons(directory=None, now=None):
         path = directory / "journal.db"
         if not path.exists():
             return 0
-        since = None
-        profile_path = directory / "profile.json"
-        if profile_path.exists():
-            profile = json.loads(profile_path.read_text(encoding="utf-8"))
-            if isinstance(profile, dict):
-                if profile.get("enabled") is False:
-                    return 0
-                stamp = profile.get("updated")
-                if stamp:
-                    since = datetime.fromisoformat(stamp)
-                    if since.tzinfo is None:
-                        since = since.replace(tzinfo=timezone.utc)
+        stamps = []
+        for name, key in (("profile.json", "updated"), ("reviewed.json", "reviewed")):
+            source = directory / name
+            data = json.loads(source.read_text(encoding="utf-8")) if source.exists() else None
+            if not isinstance(data, dict):
+                continue
+            if name == "profile.json" and data.get("enabled") is False:
+                return 0
+            if data.get(key):
+                stamp = datetime.fromisoformat(data[key])
+                stamps.append(stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc))
         now = time.time() if now is None else now
-        at = int(since.timestamp()) if since else int(now) - 30 * 24 * 3600
+        at = int(max(stamps).timestamp()) if stamps else int(now) - 30 * 24 * 3600
         conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.5)
         try:
             return conn.execute(

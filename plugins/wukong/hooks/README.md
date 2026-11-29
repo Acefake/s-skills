@@ -4,7 +4,7 @@
 
 | 事件 | 脚本 | 作用 |
 | --- | --- | --- |
-| `SessionStart` | [session_check.py](session_check.py) | 记下插件版本和目录，只读检查全局技能提示词是否缺失或过期，需要时提醒一次；本地日志里未归纳的纠正和偏好满 5 条时，在新会话启动（不含 resume、clear、compact）时加一句提示可运行 `/reflect --me`。不写任何配置 |
+| `SessionStart` | [session_check.py](session_check.py) | 记下插件版本和目录，只读检查全局技能提示词是否缺失或过期，需要时提醒一次；本地日志里自上次 `/reflect --me` 查看以来新增的纠正和偏好满 5 条时，在新会话启动（不含 resume、clear、compact）时加一句提示可运行 `/reflect --me`。不写任何配置 |
 | `UserPromptSubmit` | [improve_hook.py](../skills/prompt-sharpen/scripts/improve_hook.py) | 含糊的需求加载 `prompt-sharpen`，详见[钩子说明](../skills/prompt-sharpen/references/hook.md) |
 | `PreToolUse`（`Bash`） | [improve_hook.py](../skills/prompt-sharpen/scripts/improve_hook.py) | 长时间运行的命令提醒放后台 |
 | `SessionStart`、`UserPromptSubmit`、`PreToolUse`（`Skill`） | [journal.py](journal.py) | 本地使用日志，见下文。前两个事件在 `session_check.py`、`improve_hook.py` 的同一进程里记录，不多起进程 |

@@ -406,6 +406,14 @@ class CliTest(ProfileCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, '-I', str(PROFILE), *args], capture_output=True, timeout=60, env=dict(os.environ))
 
+    def test_cli_collect_marks_a_review_but_keeps_the_window(self):
+        self.assertEqual(self.run_cli('collect').returncode, 0)
+        self.assertTrue(json.loads((self.data / 'reviewed.json').read_text(encoding='utf-8'))['reviewed'])
+        self.assertIsNone(self.p.load_profile()['updated'])
+        (self.data / 'reviewed.json').unlink()
+        self.run_cli('collect', '--since', '2020-01-01')
+        self.assertFalse((self.data / 'reviewed.json').exists())
+
     def test_cli_exit_codes(self):
         draft = self.base / 'draft.json'
         draft.write_text(json.dumps({'rules': [draft_rule()]}), encoding='utf-8')

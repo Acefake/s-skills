@@ -355,6 +355,16 @@ class PendingLessonsTest(JournalCase):
         (self.home / 'profile.json').write_text(json.dumps({'updated': stamp, 'enabled': True, 'rules': []}), encoding='utf-8')
         self.assertEqual(self.pending(), 0)
 
+    def test_a_review_without_writing_rules_resets_the_reminder(self):
+        now = time.time()
+        for _ in range(3):
+            self.add('correction', now - 100)
+        stamp = datetime.fromtimestamp(now - 50).astimezone().isoformat(timespec='seconds')
+        (self.home / 'reviewed.json').write_text(json.dumps({'reviewed': stamp}), encoding='utf-8')
+        self.assertEqual(self.pending(), 0)
+        self.add('explicit', now)
+        self.assertEqual(self.pending(), 1)
+
     def test_without_profile_only_last_30_days_count(self):
         self.add('correction', time.time() - 40 * 24 * 3600)
         self.add('correction', time.time())
