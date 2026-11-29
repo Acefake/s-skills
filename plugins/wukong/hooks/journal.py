@@ -342,7 +342,7 @@ def pending_lessons(directory=None, now=None):
                         since = since.replace(tzinfo=timezone.utc)
         now = time.time() if now is None else now
         at = int(since.timestamp()) if since else int(now) - 30 * 24 * 3600
-        conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=LOCK_TIMEOUT)
+        conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.5)
         try:
             return conn.execute(
                 "SELECT count(*) FROM events WHERE event IN ('correction', 'explicit') AND at >= ?", (at,)

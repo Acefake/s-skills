@@ -77,8 +77,9 @@ def build_message(check, root=PLUGIN_ROOT, version=None, pending=0):
     return message
 
 
-def pending_lessons():
-    if not journal:
+def pending_lessons(payload):
+    # resume、clear、compact 也会触发 SessionStart；只在新会话启动时提醒，避免同一会话反复出现。
+    if not journal or not isinstance(payload, dict) or payload.get("source") not in (None, "", "startup"):
         return 0
     try:
         return journal.pending_lessons()
@@ -89,7 +90,11 @@ def pending_lessons():
 def main():
     try:
         raw = sys.stdin.buffer.read()
-        message = build_message(run_check(), pending=pending_lessons())
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except Exception:
+            payload = None
+        message = build_message(run_check(), pending=pending_lessons(payload))
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}), flush=True)
         if journal:
             try:
