@@ -366,6 +366,7 @@ class PendingLessonsTest(JournalCase):
         (self.home / 'profile.json').write_text(json.dumps({'updated': None, 'enabled': False, 'rules': []}), encoding='utf-8')
         self.assertEqual(self.pending(), 0)
         (self.home / 'profile.json').unlink()
+        self.assertEqual(self.pending(), 1)
         with mock.patch.dict(os.environ, dict(self.env, WUKONG_JOURNAL='0')):
             self.assertEqual(self.journal.pending_lessons(directory=self.home), 0)
 
@@ -377,6 +378,9 @@ class PendingLessonsTest(JournalCase):
         self.add('explicit', time.time())
         out = json.loads(self.run_script(HOOKS / 'session_check.py', {'hook_event_name': 'SessionStart'}))
         self.assertIn('5 条纠正或偏好', out['hookSpecificOutput']['additionalContext'])
+        for source in ('resume', 'clear', 'compact'):
+            out = json.loads(self.run_script(HOOKS / 'session_check.py', {'hook_event_name': 'SessionStart', 'source': source}))
+            self.assertNotIn('/reflect --me', out['hookSpecificOutput']['additionalContext'], source)
 
 
 if __name__ == '__main__':
