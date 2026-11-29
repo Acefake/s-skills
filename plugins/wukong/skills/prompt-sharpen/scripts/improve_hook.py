@@ -59,10 +59,11 @@ EVALUATION = (
     "需求短、没文件名不算缺口；只说了动作也不等于信息足够。"
     "有缺口或用户要求澄清、优化提示词时，加载 wukong:prompt-sharpen（因缺口加载先点明缺口，不虚构）。"
     "信息足够、事实问答或对既定方案的确认直接执行；"
-    "bug 走 debug、新功能走 spec，不重复澄清。"
+    "bug 走 debug、新功能走 spec，收拢、精简、重构已有代码走 code-style，不重复澄清。"
+    "要改代码的任务，先加载对口技能，再读文件、跑命令。"
 )
 # 同一会话第二条起只附这一句：完整说明已在上下文里，每条重复会让长会话多出几千 token。
-EVALUATION_SHORT = "提示词评估同上：有关键缺口先点明再加载 wukong:prompt-sharpen，信息足够就直接做。"
+EVALUATION_SHORT = "提示词评估同上：有关键缺口先点明再加载 wukong:prompt-sharpen；信息足够就先加载对口技能再动手。"
 SESSION_SEEN_DAYS = 7
 USER_NOTICE = "[wukong] prompt-sharpen：需求可能不够具体，已提醒先澄清"
 
