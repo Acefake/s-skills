@@ -5,6 +5,8 @@ Prints one JSON object whose additionalContext tells the model which wukong
 build is loaded and whether the global skill instructions are current. It runs
 the read-only check in wukong-init (no --apply), never writes
 configuration, and exits silently on any error so a session always starts.
+When the local journal holds LESSON_REMINDER or more corrections/preferences
+not yet distilled, it adds one line suggesting /reflect --me (no subagent, no writes).
 """
 import importlib.util
 import json
@@ -27,6 +29,9 @@ STATUS_TEXT = {
     "outdated": "全局技能提示词需更新，可显式调用 wukong-init 更新；只提醒一次，不阻塞原任务。",
 }
 UNKNOWN_TEXT = "暂时无法确认全局技能提示词。"
+# 未归纳的纠正和偏好攒到这么多条，才提醒一次可以运行 /reflect --me。
+LESSON_REMINDER = 5
+LESSON_TEXT = "本机日志里有 {} 条纠正或偏好还没归纳成个人规则，可在合适时提醒用户运行 /reflect --me；只提一次，不打断原任务。"
 
 
 def run_check():
@@ -63,16 +68,28 @@ def plugin_version():
         return "未知版本"
 
 
-def build_message(check, root=PLUGIN_ROOT, version=None):
+def build_message(check, root=PLUGIN_ROOT, version=None, pending=0):
     status = (check or {}).get("status")
     version = (check or {}).get("version") or version or plugin_version()
-    return "wukong {}（{}）。{}".format(version, root, STATUS_TEXT.get(status, UNKNOWN_TEXT))
+    message = "wukong {}（{}）。{}".format(version, root, STATUS_TEXT.get(status, UNKNOWN_TEXT))
+    if pending >= LESSON_REMINDER:
+        message += LESSON_TEXT.format(pending)
+    return message
+
+
+def pending_lessons():
+    if not journal:
+        return 0
+    try:
+        return journal.pending_lessons()
+    except Exception:
+        return 0
 
 
 def main():
     try:
         raw = sys.stdin.buffer.read()
-        message = build_message(run_check())
+        message = build_message(run_check(), pending=pending_lessons())
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}), flush=True)
         if journal:
             try:

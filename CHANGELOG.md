@@ -5,6 +5,7 @@
 ## 1.0.42
 
 - 放宽交付前独立评审门槛：第2档起（其他修 bug、加功能、改行为）的代码改动自审后自动派只读 subagent 按 `ask-review` 评审，不再仅限第3档；第0、1档仍只自审。同步更新 `AGENTS.md`、`rules/AGENTS.md`、`code-style`、`wukong-router`、`ask-review` 与 `write-plan` 任务模板，并冻结上一版全局指令为 `full-instructions-v12.txt` 以支持旧配置平滑迁移。
+- 会话开始钩子新增学习提醒：本地日志里自上次 `/reflect --me` 以来未归纳的纠正和偏好满 5 条时，提示一句可运行 `/reflect --me`；不派子代理、不自动写规则，关闭日志或个人规则时不提醒。覆盖 Claude Code 与 Codex。
 
 ## 1.0.41
 
