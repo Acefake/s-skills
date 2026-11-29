@@ -5,8 +5,8 @@
 ```
 Subagent (general-purpose):
   description: "Implement Task N: [task name]"
-  # Omit model to inherit the parent session; set it only when the user named one for this task.
-  model: [optional, user-specified model]
+  # 实施 role: model per run-plan/references/subagents.md#模型 (user → model block → host default → inherit); omit when it resolves to inherit.
+  model: [optional, resolved 实施 model]
   prompt: |
     You are implementing Task N: [task name]
 

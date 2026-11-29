@@ -41,7 +41,7 @@ svg{display:block;width:100%;max-width:1120px;height:auto;margin:0 auto}
 </style>
 </head>
 <body>
-<svg viewBox="0 0 1120 970" role="img" aria-labelledby="ttl desc">
+<svg viewBox="0 0 1120 990" role="img" aria-labelledby="ttl desc">
 <title id="ttl">wukong 子代理编排，端到端</title>
 <desc id="desc">你提需求，主模型先选技能、定档规划，按角色派子代理；实施可并行在独立工作区，审查子代理独立评审；结果验证后经你授权再提交；本地钩子记录纠正并归纳成个人规则。</desc>
 <defs>
@@ -72,7 +72,7 @@ svg{display:block;width:100%;max-width:1120px;height:auto;margin:0 auto}
 <!-- 主模型 -->
 <rect x="85" y="355" width="275" height="120" rx="9" fill="var(--blue-bg)" stroke="var(--blue)" stroke-width="1.6"/><rect x="100" y="370" width="34" height="34" rx="6" fill="var(--blue)"/><text x="117" y="393" text-anchor="middle" class="icon-t">主</text>
 <text x="146" y="382" class="t h">主模型（父会话）</text><text x="146" y="402" class="m s">你选的模型 · 日常改动自己做</text>
-<text x="100" y="427" class="t mono">定档 · 自审 · 裁决</text>
+<text x="100" y="427" class="t mono">定档 · 自审 → 派审查 · 裁决</text>
 <text x="100" y="447" class="t mono">spec → write-plan → run-plan</text>
 <text x="100" y="465" class="t mono">→ ask-review → commit-pr</text>
 
@@ -100,6 +100,8 @@ svg{display:block;width:100%;max-width:1120px;height:auto;margin:0 auto}
 
 <path d="M705 461 H725 V352 H743" class="ln" marker-end="url(#a)"/>
 <path d="M705 538 H725 V461" class="ln"/>
+<path d="M340 355 V340 H388 V246 H880 V290" class="ln" marker-end="url(#a)"/>
+<text x="600" y="243" class="m s">主模型自己的改动也派审查</text>
 <circle cx="725" cy="322" r="12" class="badge"/><text x="725" y="327" text-anchor="middle" class="badge-t">3</text>
 <path d="M800 392 V440 H712" class="rej" marker-end="url(#ar)"/>
 <rect x="808" y="418" width="88" height="20" rx="3" fill="var(--red-bg)"/>
@@ -113,6 +115,8 @@ svg{display:block;width:100%;max-width:1120px;height:auto;margin:0 auto}
 <rect x="85" y="682" width="275" height="66" rx="9" fill="var(--card)" stroke="var(--red)" stroke-width="1.4"/><rect x="100" y="698" width="34" height="34" rx="6" fill="var(--red)"/><text x="117" y="721" text-anchor="middle" class="icon-t">授</text>
 <text x="146" y="710" class="t h">提交前先问你</text><text x="146" y="730" class="m mono">commit · push · PR 都要授权</text>
 <path d="M222 652 V680" class="gl" marker-end="url(#ag)"/>
+<path d="M222 475 V558" class="ln" marker-end="url(#a)"/>
+<text x="232" y="522" class="m s">第0、1档：自审后直接交付</text>
 
 <!-- 本地钩子 -->
 <rect x="85" y="780" width="955" height="125" rx="10" fill="var(--yellow-bg)" stroke="var(--yellow)" stroke-width="1.4"/>
@@ -120,7 +124,7 @@ svg{display:block;width:100%;max-width:1120px;height:auto;margin:0 auto}
 <rect x="102" y="822" width="175" height="66" rx="8" class="card"/><rect x="114" y="838" width="34" height="34" rx="6" fill="var(--blue)"/><text x="131" y="861" text-anchor="middle" class="icon-t">检</text><text x="158" y="850" class="t h">会话自检</text><text x="158" y="870" class="m mono">版本 · 规则 · 提醒</text>
 <rect x="289" y="822" width="175" height="66" rx="8" class="card"/><rect x="301" y="838" width="34" height="34" rx="6" fill="#12b5cb"/><text x="318" y="861" text-anchor="middle" class="icon-t">优</text><text x="345" y="850" class="t h">提示词优化</text><text x="345" y="870" class="m mono">每条消息 · 记日志</text>
 <rect x="476" y="822" width="175" height="66" rx="8" class="card"/><rect x="488" y="838" width="34" height="34" rx="6" fill="var(--orange)"/><text x="505" y="861" text-anchor="middle" class="icon-t">志</text><text x="532" y="850" class="t h">使用日志</text><text x="532" y="870" class="m mono">纠正 · 偏好 · 脱敏</text>
-<rect x="663" y="822" width="175" height="66" rx="8" class="card"/><rect x="675" y="838" width="34" height="34" rx="6" fill="var(--green)"/><text x="692" y="861" text-anchor="middle" class="icon-t">学</text><text x="719" y="850" class="t h">个人规则</text><text x="719" y="870" class="m mono">/reflect --me 归纳</text>
+<rect x="663" y="822" width="175" height="66" rx="8" class="card"/><rect x="675" y="838" width="34" height="34" rx="6" fill="var(--green)"/><text x="692" y="861" text-anchor="middle" class="icon-t">学</text><text x="719" y="850" class="t h">个人规则</text><text x="719" y="870" class="m mono">/reflect --me</text>
 <rect x="850" y="822" width="175" height="66" rx="8" class="card"/><rect x="862" y="838" width="34" height="34" rx="6" fill="var(--red)"/><text x="879" y="861" text-anchor="middle" class="icon-t">守</text><text x="906" y="850" class="t h">git 守卫</text><text x="906" y="870" class="m mono">危险命令先问你</text>
 <path d="M464 855 H474" class="ln" marker-end="url(#a)"/>
 <path d="M651 855 H661" class="ln" marker-end="url(#a)"/>
@@ -128,14 +132,15 @@ svg{display:block;width:100%;max-width:1120px;height:auto;margin:0 auto}
 <!-- 连线与步骤 -->
 <path d="M150 170 V253" class="ln" marker-end="url(#a)"/><circle cx="168" cy="190" r="12" class="badge"/><text x="168" y="195" text-anchor="middle" class="badge-t">1</text>
 <path d="M222 325 V353" class="ln" marker-end="url(#a)"/>
-<path d="M565 170 V238 H330 V253" class="dash" marker-end="url(#a)"/>
+<path d="M565 170 V236 H330 V253" class="dash" marker-end="url(#a)"/>
 <path d="M940 170 V250" class="dash" marker-end="url(#a)"/>
 <path d="M360 400 H413" class="ln" marker-end="url(#a)"/><circle cx="380" cy="382" r="12" class="badge"/><text x="380" y="387" text-anchor="middle" class="badge-t">2</text>
 <path d="M395 606 H362" class="gl" marker-end="url(#ag)"/><circle cx="380" cy="588" r="12" class="badge"/><text x="380" y="593" text-anchor="middle" class="badge-t">5</text>
 <path d="M750 822 V766 H72 V440 H83" class="dash" marker-end="url(#a)"/><circle cx="560" cy="766" r="12" class="badge"/><text x="560" y="771" text-anchor="middle" class="badge-t">4</text>
-<text x="578" y="761" class="m s">纠正记进日志，归纳成个人规则，下次会话生效</text>
+<text x="578" y="761" class="m s">纠正自动记日志；你运行 /reflect --me 确认后成为个人规则，下次会话生效</text>
 <path d="M85 715 H40 V140 H53" class="gl" marker-end="url(#ag)"/><circle cx="40" cy="420" r="12" class="badge"/><text x="40" y="425" text-anchor="middle" class="badge-t">6</text>
-<text x="1065" y="952" text-anchor="end" class="m s">按《子代理模型分层方案》选项 A 绘制；模型名为 Claude Code 未配置时的默认值；虚线箭头为只读结果、规则与学习回路</text>
+<text x="1065" y="952" text-anchor="end" class="m s">模型名为 Claude Code 未配置模型块时的默认值，可用 /wukong-init 覆盖；虚线箭头为只读结果、规则与学习回路</text>
+<text x="1065" y="972" text-anchor="end" class="m s">Antigravity 的会话钩子只做插件自动更新和记日志，不显示规则自检与学习提醒</text>
 </svg>
 </body>
 </html>
