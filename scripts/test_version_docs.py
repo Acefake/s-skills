@@ -47,5 +47,17 @@ class DocVersionTest(unittest.TestCase):
         self.assertIs(bump_plugin_version.set_doc_versions, marketplace_lib.set_doc_versions)
 
 
+
+class RefreshTest(unittest.TestCase):
+    def test_refresh_keeps_version_and_rehashes(self):
+        from unittest import mock
+        lock = {"plugins": {"wukong": {"version": "9.9.9", "contentSha256": "old"}}}
+        with mock.patch.object(bump_plugin_version, "content_hash", return_value="new"):
+            self.assertIn("version stays 9.9.9", bump_plugin_version.refresh_one(lock, "wukong"))
+            self.assertEqual(lock["plugins"]["wukong"], {"version": "9.9.9", "contentSha256": "new"})
+            self.assertIn("nothing to refresh", bump_plugin_version.refresh_one(lock, "wukong"))
+        with self.assertRaises(SystemExit):
+            bump_plugin_version.refresh_one(lock, "nope")
+
 if __name__ == '__main__':
     unittest.main()

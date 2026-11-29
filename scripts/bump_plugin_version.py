@@ -48,16 +48,31 @@ def bump_one(lock: dict, name: str) -> str:
     return f"{name}: {current} -> {version}"
 
 
+def refresh_one(lock: dict, name: str) -> str:
+    """Re-hash an unreleased version in place: content changed again before the release."""
+    if name not in PLUGIN_ORDER:
+        raise SystemExit(f"unknown plugin {name!r}. Known: {', '.join(PLUGIN_ORDER)}")
+    entry = lock["plugins"][name]
+    actual = content_hash(name)
+    if entry.get("contentSha256") == actual:
+        return f"{name}: content matches {entry['version']}, nothing to refresh"
+    entry["contentSha256"] = actual
+    return f"{name}: refreshed hash, version stays {entry['version']}"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bump plugin versions after content changes")
     parser.add_argument("plugin", nargs="?", help="plugin id, for example wukong")
     parser.add_argument("--all", action="store_true", help="bump every plugin whose files changed")
+    parser.add_argument("--refresh", action="store_true",
+                        help="keep the version and only re-hash (more changes before the same release)")
     args = parser.parse_args()
     if args.all == bool(args.plugin):
         parser.error("pass one plugin id, or pass --all")
     lock = load_lock()
     names = list(PLUGIN_ORDER) if args.all else [args.plugin]
-    messages = [bump_one(lock, name) for name in names]
+    step = refresh_one if args.refresh else bump_one
+    messages = [step(lock, name) for name in names]
     write_json(LOCK_PATH, lock)
     print("\n".join(messages))
     return 0
