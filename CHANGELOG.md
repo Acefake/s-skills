@@ -5,16 +5,15 @@
 ## 1.0.42
 
 - 放宽交付前独立评审门槛：第2档起（其他修 bug、加功能、改行为）的代码改动自审后自动派只读 subagent 按 `ask-review` 评审，不再仅限第3档；第0、1档仍只自审。同步更新 `AGENTS.md`、`rules/AGENTS.md`、`code-style`、`wukong-router`、`ask-review` 与 `write-plan` 任务模板，并冻结上一版全局指令为 `full-instructions-v12.txt` 以支持旧配置平滑迁移。
-- 会话开始钩子新增学习提醒：本地日志里自上次 `/reflect --me` 查看以来新增的纠正和偏好满 5 条时，在新会话启动时提示一句可运行 `/reflect --me`；看过但没写规则也会重新计数；提醒过后 7 天内不再重复。不派子代理、不自动写规则，关闭日志或个人规则时不提醒。
-- `/reflect --me` 写入规则后，下次归纳从本次查看时算起，审阅草稿期间新增的纠正不再被跳过。覆盖 Claude Code 与 Codex。
-
+- 会话开始钩子新增学习提醒：本地日志里自上次 `/reflect --me` 查看以来新增的纠正和偏好满 5 条时，在新会话启动时提示一句可运行 `/reflect --me`；看过但没写规则也会重新计数；提醒过后 7 天内不再重复。不派子代理、不自动写规则，关闭日志或个人规则时不提醒。覆盖 Claude Code 与 Codex。
+- `/reflect --me` 写入规则后，下次归纳从本次查看时算起，审阅草稿期间新增的纠正不再被跳过。
 - 子代理模型分三层，各只写一处：角色定义在 `run-plan/references/subagents.md`，各宿主的「角色默认模型」表在平台参考里，`wukong-init` 的模型块按需覆盖。没配模型块也会分档（Claude Code：检索 `haiku`、规划与审查 `opus`、测试 `sonnet`），技能里不再写死模型名，消除 `wukong-swarm` 与群体作战派发、`why`/`reflect` 默认值之间的矛盾。
 - 新增可选角色「实施」（实现者、修复者、写代码的群体工作者），默认继承当前会话模型，旧模型块不会被判为缺失。检索、测试、实施用较弱模型时，同一件事失败或被打回 2 次，第 3 次换回父会话模型。
 - `check_marketplace.py` 新增检查：技能正文出现模型名、角色表与 `models.py` 不一致、宿主默认表缺角色时报错。
 - 新增 `docs/architecture/wukong-agent-team.html` 子代理编排架构图。
 - `check_marketplace.py` 新增漏冻结检查：全局规则相对上一版有变化时，上一版正文必须已冻结为 `full-instructions-vN.txt`。
 - 新增 `docs/architecture/wukong-skills-poster.html` 技能编排海报（`scripts/render_skills_poster.py` 生成），刷新全景图与编排图。
-- 全局规则精简：合并重复的分档说明，路由表只留技能描述覆盖不到的调用顺序与点名政策，正文约 994 → 783 token。带规则的实测路由准确率 51/58 → 50/58（唯一差异为单次波动，涉及行未改）。
+- 全局规则精简：合并重复的分档说明，路由表只留技能描述覆盖不到的调用顺序与点名政策，正文约 994 → 783 token。精简前后带规则的路由实测 51/58 与 50/58，唯一差异是单次波动，涉及的路由行没有改。
 - 提示词钩子的评估说明加两句：要改代码先加载对口技能再读文件，收拢、精简、重构已有代码走 `code-style`。真实样例项目上 58 条带规则路由 50/58 → 55/58，无新增失败。
 - 评审标准统一：新增 `ask-review/references/review-standard.md`，`wukong-review`、`ask-review` 评审模板与 `run-plan` 任务评审共用同一套角度和 P0/P1/P2 分级（原 Critical/Important/Minor 对应 P0/P1/P2）。
 - `prompt-sharpen` 钩子同一会话只在第一条消息注入完整评估说明，之后改为一句短提醒。实测 10 轮对话每条从约 223 token 降到约 59 token（省 74%），模糊需求的澄清率与旧版相同（各 4/10）。Claude Code 压缩或 `/clear` 后重新给一次完整说明；Antigravity 暂不缩短。
