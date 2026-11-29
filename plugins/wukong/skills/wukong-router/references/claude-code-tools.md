@@ -50,6 +50,10 @@
 
 `worklog` 复看要和父会话不同：取到的模型名与父会话相同时，父会话是 `opus` 就用 `sonnet`，其他情况用 `opus`。
 
+## ask-review
+
+`Agent`，`subagent_type: "general-purpose"`，提示词写明只读、不改文件不提交；`model` 和 `effort` 按[角色默认模型](#角色默认模型)取「审查」角色，每次都传。不用 `Explore`：它只读片段、定位代码，不做审查。插件的 Stop 钩子会在改了代码却没派评审时提醒一次，见 `hooks/README.md`。
+
 ## author-skill
 
 Claude Code 的个人 skill 放 `~/.claude/skills/<技能名>/SKILL.md`，项目级放 `.claude/skills/`。使用对应技能正文定义的 frontmatter。

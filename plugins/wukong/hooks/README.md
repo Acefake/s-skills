@@ -7,6 +7,7 @@
 | `SessionStart` | [session_check.py](session_check.py) | 记下插件版本和目录，只读检查全局技能提示词是否缺失或过期，需要时提醒一次；本地日志里自上次 `/reflect --me` 查看以来新增的纠正和偏好满 5 条时，在新会话启动（不含 resume、clear、compact）时加一句提示可运行 `/reflect --me`，提醒过后 7 天内不再重复（在日志里记一行 `reminded`）。不写任何配置 |
 | `UserPromptSubmit` | [improve_hook.py](../skills/prompt-sharpen/scripts/improve_hook.py) | 含糊的需求加载 `prompt-sharpen`，详见[钩子说明](../skills/prompt-sharpen/references/hook.md) |
 | `PreToolUse`（`Bash`） | [improve_hook.py](../skills/prompt-sharpen/scripts/improve_hook.py) | 长时间运行的命令提醒放后台 |
+| `Stop` | [review_gate.py](review_gate.py) | 本轮改了代码（改动 10 行以上或新增导出、函数定义）却没派评审子代理时，拦一次让模型决定：第2档起派 `ask-review` 评审，第0、1档写明档位和理由。第二次结束直接放行，不循环；不写文件。`WUKONG_REVIEW_GATE=0` 关闭。只在 Claude Code 生效 |
 | `SessionStart`、`UserPromptSubmit`、`PreToolUse`（`Skill`） | [journal.py](journal.py) | 本地使用日志，见下文。前两个事件在 `session_check.py`、`improve_hook.py` 的同一进程里记录，不多起进程 |
 | `PreToolUse`（`Bash`） | [git_guard.py](git_guard.py) | 跳过提交钩子、强制推送、`reset --hard`、`git clean` 这几类命令先请用户确认。只问不拒绝，用户明确要求时批准即可 |
 

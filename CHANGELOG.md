@@ -16,6 +16,7 @@
 - 会话自检也认项目里的 `CLAUDE.md`、`.claude/CLAUDE.md`、`CLAUDE.local.md`（从当前目录向上找）：规则放在项目约定文件时不再误报「全局技能提示词缺失」。
 - 理清 `deslop`（只管本次 diff）与 `code-style`（清已有死代码、多余校验）的触发边界；触发评测 58/58。
 - 档位按改动性质定，不按文件数：单文件里加功能、新增导出或改行为也是第2档，要派评审。实跑发现模型曾以「只改了一个文件」为由跳过评审。
+- 新增 Claude Code `Stop` 钩子 `review_gate.py`：本轮改了代码（10 行以上或新增导出、函数定义）却没派评审子代理时，拦一次让模型派 `ask-review` 或写明第0/1档理由，第二次直接放行。`WUKONG_REVIEW_GATE=0` 关闭。`ask-review` 在 Claude Code 上改用 `general-purpose` 并按审查角色传模型，不用 `Explore`。
 
 ## 1.0.41
 

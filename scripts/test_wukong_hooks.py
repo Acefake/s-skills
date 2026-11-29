@@ -253,11 +253,12 @@ class SessionCheckTest(unittest.TestCase):
 class RegistrationTest(unittest.TestCase):
     def test_hooks_json_wires_every_script_with_a_python_fallback(self):
         hooks = json.loads((HOOKS / 'hooks.json').read_text(encoding='utf-8'))['hooks']
-        self.assertEqual(set(hooks), {'SessionStart', 'UserPromptSubmit', 'PreToolUse'})
+        self.assertEqual(set(hooks), {'SessionStart', 'UserPromptSubmit', 'PreToolUse', 'Stop'})
         self.assertEqual(hooks['PreToolUse'][0]['matcher'], 'Bash')
         commands = [h['command'] for entries in hooks.values() for e in entries for h in e['hooks']]
         self.assertIn('Skill', [entry.get('matcher') for entry in hooks['PreToolUse']])
-        for script in ('hooks/session_check.py', 'hooks/git_guard.py', 'hooks/journal.py', 'skills/prompt-sharpen/scripts/improve_hook.py'):
+        for script in ('hooks/session_check.py', 'hooks/git_guard.py', 'hooks/journal.py', 'hooks/review_gate.py',
+                       'skills/prompt-sharpen/scripts/improve_hook.py'):
             matching = [c for c in commands if '${CLAUDE_PLUGIN_ROOT}/' + script in c]
             self.assertTrue(matching, script)
             self.assertTrue(all(c.startswith('python3 ') and '|| python ' in c for c in matching), script)
