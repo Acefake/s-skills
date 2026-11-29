@@ -244,7 +244,7 @@ def handle_pre_invocation(data, state_file=None):
     if not _claim_user_turn(conv_id, raw_input, path=state_file):
         return {}, False, None
     if improve_hook:
-        text, outcome = improve_hook.classify_evaluation({"prompt": raw_input})
+        text, outcome = improve_hook.classify_evaluation({"prompt": raw_input, "conversationId": conv_id})
     else:
         text, outcome = "", "skipped:missing_hook"
     if text:
