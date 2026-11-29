@@ -15,6 +15,7 @@ replies and file contents are never read. ``WUKONG_JOURNAL=0`` turns it off.
 
     python3 journal.py --dump [--limit N]   print recent events as JSON lines
 """
+import hashlib
 import json
 import os
 import re
@@ -315,6 +316,22 @@ def record(data):
 
 
 REMIND_EVERY = 7 * 24 * 3600
+
+
+def prompt_session_marker(session_id, directory=None):
+    """Where prompt-sharpen notes that a session already got the full evaluation note."""
+    digest = hashlib.sha256(str(session_id).encode("utf-8")).hexdigest()[:32]
+    return (directory or journal_dir()) / "prompt-sessions" / digest
+
+
+def forget_prompt_session(session_id, directory=None):
+    """Drop the marker so the next prompt gets the full note again (after compact or clear)."""
+    if not session_id:
+        return
+    try:
+        prompt_session_marker(session_id, directory).unlink()
+    except OSError:
+        pass
 
 
 def _read_stamp(source, key):

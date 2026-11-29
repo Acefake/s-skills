@@ -371,8 +371,8 @@ class AgyPluginCompatTest(unittest.TestCase):
             # Status log records once per turn (not repeated for deduped step 2) and --status prints it.
             log_file = Path(tmp) / 'prompt-hook-log.jsonl'
             rows = [json.loads(line) for line in log_file.read_text(encoding='utf-8').splitlines() if line.strip()]
-            # 同一对话第二次注入只带短提醒。
-            self.assertEqual([r['outcome'] for r in rows], ['injected', 'skipped:confirmation', 'injected:short'])
+            # Antigravity 不按会话缩短：注入是否留在后续轮次未验证。
+            self.assertEqual([r['outcome'] for r in rows], ['injected', 'skipped:confirmation', 'injected'])
             self.assertTrue(all(r['via'] == 'agy_hook' for r in rows))
             status = subprocess.run(
                 [sys.executable, '-I', str(HOOKS / 'agy_hook.py'), '--status'],

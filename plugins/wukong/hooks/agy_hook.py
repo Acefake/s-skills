@@ -244,7 +244,8 @@ def handle_pre_invocation(data, state_file=None):
     if not _claim_user_turn(conv_id, raw_input, path=state_file):
         return {}, False, None
     if improve_hook:
-        text, outcome = improve_hook.classify_evaluation({"prompt": raw_input, "conversationId": conv_id})
+        # injectSteps 是否留在后续轮次的上下文里未验证，不传会话 id，每轮都给完整说明。
+        text, outcome = improve_hook.classify_evaluation({"prompt": raw_input})
     else:
         text, outcome = "", "skipped:missing_hook"
     if text:

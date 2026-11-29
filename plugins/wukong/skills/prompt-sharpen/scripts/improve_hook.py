@@ -251,25 +251,20 @@ def format_hook_status(limit=10, path=None):
     return "\n".join(rows)
 
 
-def session_marker_dir():
-    home = os.environ.get("WUKONG_HOME")
-    return (Path(home) if home else Path.home() / ".wukong") / "prompt-sessions"
-
-
 def first_evaluation_in_session(session_id, directory=None):
     """
     记下本会话已注入过完整说明；返回这是不是第一次
     @param session_id 宿主给的会话 id，空则一律当第一次
+    @param directory WUKONG_HOME，测试用
     @returns 是第一次（或无法判断）时为 True
     """
-    if not session_id:
+    if not session_id or journal is None:
         return True
     try:
-        folder = directory or session_marker_dir()
+        marker = journal.prompt_session_marker(session_id, directory)
+        folder = marker.parent
         folder.mkdir(parents=True, exist_ok=True)
         _restrict_path_mode(folder, 0o700)
-        name = re.sub(r"[^A-Za-z0-9_.-]", "_", str(session_id))[:120]
-        marker = folder / name
         try:
             fd = os.open(str(marker), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
@@ -301,7 +296,7 @@ def classify_evaluation(data):
     compact = "".join(prompt.split())
     if len(compact) <= SHORT_LIMIT:
         return "", "skipped:short"
-    if not first_evaluation_in_session(data.get("session_id") or data.get("conversationId")):
+    if not first_evaluation_in_session(data.get("session_id")):
         return EVALUATION_SHORT, "injected:short"
     return EVALUATION, "injected"
 

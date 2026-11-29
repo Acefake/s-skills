@@ -223,12 +223,17 @@ class PromptSharpenHookTest(unittest.TestCase):
             self.assertEqual(mod.classify_evaluation(event('s3'))[1], 'injected')
             # 没有会话 id 时每条都给完整说明。
             self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点'})[1], 'injected')
-            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点', 'conversationId': 'c1'})[1], 'injected')
-            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点', 'conversationId': 'c1'})[1], 'injected:short')
-            # 奇怪的 id 不会逃出目录，过期标记会被清掉。
-            self.assertTrue(mod.first_evaluation_in_session('../../etc/x'))
-            self.assertEqual(sorted(p.name for p in (Path(tmp) / 'prompt-sessions').iterdir())[0], '.._.._etc_x')
-            old = Path(tmp) / 'prompt-sessions' / 's1'
+            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点'})[1], 'injected')
+            # id 取哈希做文件名：奇怪的 id 不会逃出目录，`.`、`..` 也不会撞上已有目录。
+            for odd in ('../../etc/x', '.', '..'):
+                self.assertTrue(mod.first_evaluation_in_session(odd), odd)
+                self.assertFalse(mod.first_evaluation_in_session(odd), odd)
+            self.assertFalse((Path(tmp).parent / 'etc').exists())
+            self.assertTrue(all(len(p.name) == 32 for p in (Path(tmp) / 'prompt-sessions').iterdir()))
+            # 压缩或清空后忘掉标记，下一条重新给完整说明。
+            mod.journal.forget_prompt_session('s1')
+            self.assertEqual(mod.classify_evaluation(event('s1'))[1], 'injected')
+            old = mod.journal.prompt_session_marker('s1')
             os.utime(old, (0, 0))
             mod.first_evaluation_in_session('fresh')
             self.assertFalse(old.exists())
@@ -236,10 +241,27 @@ class PromptSharpenHookTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             blocker = Path(tmp) / 'file'
             blocker.write_text('x', encoding='utf-8')
-            self.assertTrue(mod.first_evaluation_in_session('s1', directory=blocker / 'sub'))
-            self.assertTrue(mod.first_evaluation_in_session('s1', directory=blocker / 'sub'))
+            self.assertTrue(mod.first_evaluation_in_session('s1', directory=blocker))
+            self.assertTrue(mod.first_evaluation_in_session('s1', directory=blocker))
         self.assertLess(len(mod.EVALUATION_SHORT), len(mod.EVALUATION) // 3)
         self.assertIn('wukong:prompt-sharpen', mod.EVALUATION_SHORT)
+
+    def test_hook_process_sends_full_then_short_and_compact_resets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, WUKONG_HOME=tmp, WUKONG_JOURNAL='0', WUKONG_HOOK_LOG='1', WUKONG_HOOK_NOTICE='0')
+            event = dict(prompt_event('把登录页的报错提示改清楚一点'), session_id='sess-e2e')
+            texts = [run_hook_raw(event, env=env)['hookSpecificOutput']['additionalContext'] for _ in range(2)]
+            self.assertIn('提示词评估：', texts[0])
+            self.assertTrue(texts[1].startswith('提示词评估同上'))
+            check = ROOT / 'plugins/wukong/hooks/session_check.py'
+            for source, expected in (('resume', '提示词评估同上'), ('compact', '提示词评估：')):
+                subprocess.run([sys.executable, '-I', str(check)], capture_output=True, timeout=30, env=env,
+                               input=json.dumps({'hook_event_name': 'SessionStart', 'source': source,
+                                                 'session_id': 'sess-e2e'}).encode('utf-8'))
+                text = run_hook_raw(event, env=env)['hookSpecificOutput']['additionalContext']
+                self.assertTrue(text.startswith(expected), source)
+            rows = [json.loads(l) for l in (Path(tmp) / 'prompt-hook-log.jsonl').read_text(encoding='utf-8').splitlines()]
+            self.assertEqual([r['outcome'] for r in rows], ['injected', 'injected:short', 'injected:short', 'injected'])
 
     def test_status_log_disabled_trimming_and_corrupt_lines(self):
         import importlib.util

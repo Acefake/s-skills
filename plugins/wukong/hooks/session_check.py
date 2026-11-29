@@ -95,6 +95,9 @@ def main():
             payload = json.loads(raw.decode("utf-8"))
         except Exception:
             payload = None
+        # 压缩或清空后，第一条消息的完整评估说明可能已不在上下文里：让下一条重新拿完整说明。
+        if journal and isinstance(payload, dict) and payload.get("source") in ("compact", "clear"):
+            journal.forget_prompt_session(payload.get("session_id"))
         pending = pending_lessons(payload)
         message = build_message(run_check(), pending=pending)
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}), flush=True)
