@@ -199,6 +199,29 @@ class SessionCheckTest(unittest.TestCase):
         self.assertIn('wukong ' + version, out['additionalContext'])
         self.assertIn('全局技能提示词', out['additionalContext'])
 
+    def test_rules_in_project_claude_md_count_as_configured(self):
+        gi_path = ROOT / 'plugins/wukong/skills/wukong-init/scripts/global_instructions.py'
+        spec = importlib.util.spec_from_file_location('gi_project', gi_path)
+        gi = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gi)
+        with tempfile.TemporaryDirectory() as tmp:
+            home, project = Path(tmp) / 'home', Path(tmp) / 'proj' / 'sub'
+            home.mkdir(); project.mkdir(parents=True)
+            env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CONFIG_DIR'}
+            env.update(HOME=str(home), USERPROFILE=str(home), WUKONG_HOME=str(Path(tmp) / 'wk'), WUKONG_JOURNAL='0')
+
+            def message():
+                result = subprocess.run([sys.executable, '-I', str(HOOKS / 'session_check.py')], capture_output=True, timeout=30, env=env,
+                                        input=json.dumps({'hook_event_name': 'SessionStart', 'source': 'startup', 'cwd': str(project)}).encode('utf-8'))
+                return json.loads(result.stdout)['hookSpecificOutput']['additionalContext']
+
+            self.assertIn('缺失', message())
+            rules = project.parent / 'CLAUDE.md'
+            rules.write_text('# 项目\n\n' + gi.managed_block().replace('wukong:version: ', 'wukong:version: 0.0.') + '\n', encoding='utf-8')
+            self.assertIn('需更新', message())
+            rules.write_text('# 项目\n\n' + gi.managed_block() + '\n', encoding='utf-8')
+            self.assertIn('最新', message())
+
     def test_missing_check_script_yields_no_result(self):
         self.check.CHECK = Path(tempfile.gettempdir()) / 'no-such-global-instructions.py'
         try:
