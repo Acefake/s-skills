@@ -62,6 +62,13 @@ class ReviewGateTest(unittest.TestCase):
             self.assertTrue(gate.is_test(path), path)
         self.assertFalse(gate.is_test('src/latest.js'))
 
+    def test_untracked_non_code_files_do_not_count(self):
+        (self.repo / 'cart.js').write_text('export function total(items) {\n  return 1;\n}\n', encoding='utf-8')
+        (self.repo / '.wk').mkdir()
+        (self.repo / '.wk' / 'journal.db').write_bytes(b'x\n' * 500)
+        (self.repo / 'data.csv').write_text('a\n' * 50, encoding='utf-8')
+        self.assertIsNone(self.decide([user('修一下'), call('Edit', file_path='cart.js')]))
+
     def test_background_notification_is_not_a_new_turn(self):
         self.add_feature()
         notice = {'type': 'user', 'message': {'role': 'user', 'content': '<task-notification>\n<task-id>x</task-id>done</task-notification>'}}
