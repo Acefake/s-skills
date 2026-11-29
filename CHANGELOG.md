@@ -15,6 +15,7 @@
 - `check_marketplace.py` 新增漏冻结检查：全局规则相对上一版有变化时，上一版正文必须已冻结为 `full-instructions-vN.txt`。
 - 新增 `docs/architecture/wukong-skills-poster.html` 技能编排海报（`scripts/render_skills_poster.py` 生成），刷新全景图与编排图。
 - 全局规则精简：合并重复的分档说明，路由表只留技能描述覆盖不到的调用顺序与点名政策，正文约 994 → 783 token。带规则的实测路由准确率 51/58 → 50/58（唯一差异为单次波动，涉及行未改）。
+- 提示词钩子的评估说明加两句：要改代码先加载对口技能再读文件，收拢、精简、重构已有代码走 `code-style`。真实样例项目上 58 条带规则路由 50/58 → 55/58，无新增失败。
 - 评审标准统一：新增 `ask-review/references/review-standard.md`，`wukong-review`、`ask-review` 评审模板与 `run-plan` 任务评审共用同一套角度和 P0/P1/P2 分级（原 Critical/Important/Minor 对应 P0/P1/P2）。
 - `prompt-sharpen` 钩子同一会话只在第一条消息注入完整评估说明，之后改为一句短提醒。实测 10 轮对话每条从约 223 token 降到约 59 token（省 74%），模糊需求的澄清率与旧版相同（各 4/10）。Claude Code 压缩或 `/clear` 后重新给一次完整说明；Antigravity 暂不缩短。
 - 会话自检也认 Codex 的全局规则，以及项目里的 `CLAUDE.md`、`.claude/CLAUDE.md`、`CLAUDE.local.md`、`AGENTS.md`、`AGENTS.override.md`（从当前目录向上找）：规则放在项目约定文件时不再误报「全局技能提示词缺失」。
