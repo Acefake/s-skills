@@ -105,7 +105,8 @@ def check_versions(problems: Problems) -> None:
         if recorded != actual_hash:
             problems.add(
                 f"{name}: skill/content hash changed but the version lock was not updated. "
-                f"Run: python3 scripts/bump_plugin_version.py {name}"
+                f"Run: python3 scripts/bump_plugin_version.py {name} "
+                f"(add --refresh to keep {version} when it is not released yet)"
             )
         for path in manifest_paths(name):
             if not path.is_file():
