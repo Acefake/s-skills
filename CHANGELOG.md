@@ -12,6 +12,8 @@
 - 新增可选角色「实施」（实现者、修复者、写代码的群体工作者），默认继承当前会话模型，旧模型块不会被判为缺失。检索、测试、实施用较弱模型时，同一件事失败或被打回 2 次，第 3 次换回父会话模型。
 - `check_marketplace.py` 新增检查：技能正文出现模型名、角色表与 `models.py` 不一致、宿主默认表缺角色时报错。
 - 新增 `docs/architecture/wukong-agent-team.html` 子代理编排架构图。
+- `check_marketplace.py` 新增漏冻结检查：全局规则相对上一版有变化时，上一版正文必须已冻结为 `full-instructions-vN.txt`。
+- 新增 `docs/architecture/wukong-skills-poster.html` 技能编排海报（`scripts/render_skills_poster.py` 生成），刷新全景图与编排图。
 - `prompt-sharpen` 钩子同一会话只在第一条消息注入完整评估说明，之后改为一句短提醒。实测 10 轮对话每条从约 223 token 降到约 59 token（省 74%），模糊需求的澄清率与旧版相同（各 4/10）。Claude Code 压缩或 `/clear` 后重新给一次完整说明；Antigravity 暂不缩短。
 - 会话自检也认项目里的 `CLAUDE.md`、`.claude/CLAUDE.md`、`CLAUDE.local.md`（从当前目录向上找）：规则放在项目约定文件时不再误报「全局技能提示词缺失」。
 - 理清 `deslop`（只管本次 diff）与 `code-style`（清已有死代码、多余校验）的触发边界；触发评测 58/58。
