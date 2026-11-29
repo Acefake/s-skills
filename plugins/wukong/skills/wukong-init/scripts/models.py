@@ -23,6 +23,7 @@ REQUIRED_ROLES = ('检索', '规划', '审查', '测试')
 OPTIONAL_ROLES = ('实施',)
 ROLES = REQUIRED_ROLES + OPTIONAL_ROLES
 HOSTS = ('codex', 'claude-code', 'antigravity')
+DEFAULTS_NOTE = '没写的角色按宿主默认表派发，可以正常使用；这是检查结果，不是故障。resolved 是实际会用的模型。'
 # 这些宿主没有按次档位参数，resolved 里档位为 None。
 NO_EFFORT_HOSTS = ('antigravity',)
 REFERENCES = Path(__file__).resolve().parents[2] / 'wukong-router' / 'references'
@@ -205,11 +206,13 @@ def main():
             current = read_models(args.host, **paths)
             resolved = resolve(current, args.host)
             if current is None:
-                print(json.dumps(dict(status='missing', target=target, roles=None, resolved=resolved)))
+                print(json.dumps(dict(status='missing', target=target, roles=None, resolved=resolved, note=DEFAULTS_NOTE),
+                                 ensure_ascii=False))
                 return 2
             missing = [role for role in REQUIRED_ROLES if role not in current]
             if missing:
-                print(json.dumps(dict(status='outdated', target=target, roles=current, missing=missing, resolved=resolved)))
+                print(json.dumps(dict(status='outdated', target=target, roles=current, missing=missing, resolved=resolved,
+                                      note=DEFAULTS_NOTE), ensure_ascii=False))
                 return 2
             print(json.dumps(dict(status='configured', target=target, roles=current, resolved=resolved)))
             return 0
