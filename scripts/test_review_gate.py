@@ -152,5 +152,87 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), {'decision': 'block', 'reason': self.reason})
 
 
+
+class ReviewGateEdgeTest(ReviewGateTest):
+    """评审意见里的误拦、漏拦与格式边界。"""
+
+    def commit(self, message='c'):
+        self.git('add', '-A')
+        self.git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', message)
+
+    def test_changes_from_before_the_turn_do_not_count(self):
+        (self.repo / 'old.py').write_text(''.join(f'x{i} = {i}\n' for i in range(20)), encoding='utf-8')
+        (self.repo / 'cart.js').write_text('export function total(items) {\n  return 1;\n}\n', encoding='utf-8')
+        self.assertIsNone(self.decide([user('改一行'), call('Edit', file_path='cart.js')]))
+
+    def test_bash_without_code_targets_is_not_a_write(self):
+        self.add_feature()
+        for command in ('command -v node >/dev/null', 'node --test 2>&1 | tail -3', 'ls > files.txt'):
+            self.assertIsNone(self.decide([user('看看'), call('Bash', command=command)]), command)
+
+    def test_changed_signature_is_not_a_new_definition(self):
+        (self.repo / 'cart.js').write_text('export function total(items, rate) {\n  return 0;\n}\n', encoding='utf-8')
+        self.assertIsNone(self.decide([user('改签名'), call('Edit', file_path='cart.js')]))
+
+    def test_reminder_is_not_repeated_after_a_notification(self):
+        self.add_feature()
+        feedback = {'type': 'user', 'isMeta': True, 'message': {'role': 'user', 'content': 'Stop hook feedback:\n' + gate.MARK + '：…'}}
+        notice = {'type': 'user', 'origin': {'kind': 'task-notification'}, 'message': {'role': 'user', 'content': 'done'}}
+        turn = [user('加满减'), call('Edit', file_path='cart.js'), feedback, notice, call('Edit', file_path='cart.js')]
+        self.assertIsNone(self.decide(turn))
+        # 下一次真正的提问重新计算。
+        self.assertEqual(self.decide(turn + [user('再加一个'), call('Edit', file_path='cart.js')]), self.reason)
+
+    def test_commit_inside_the_turn_still_counts(self):
+        import time
+        started = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 1))
+        time.sleep(2)
+        self.add_feature()
+        self.commit('feature')
+        entry = dict(user('加满减并提交'), timestamp=started)
+        turn = [entry, call('Edit', file_path='cart.js'), call('Bash', command='git add -A && git commit -m feat')]
+        self.assertEqual(self.decide(turn), self.reason)
+
+    def test_non_ascii_names_and_subdirectory_cwd(self):
+        (self.repo / 'src').mkdir()
+        target = self.repo / 'src' / '购物车.js'
+        target.write_text(''.join(f'const a{i} = {i};\n' for i in range(12)), encoding='utf-8')
+        self.commit()
+        target.write_text(''.join(f'const b{i} = {i};\n' for i in range(12)), encoding='utf-8')
+        self.transcript.write_text('\n'.join(json.dumps(e, ensure_ascii=False) for e in
+                                             [user('改'), call('Edit', file_path=str(target))]), encoding='utf-8')
+        data = {'transcript_path': str(self.transcript), 'cwd': str(self.repo / 'src')}
+        self.assertEqual(gate.decide(data), self.reason)
+
+    def test_task_tool_name_counts_and_explore_does_not(self):
+        self.add_feature()
+        self.assertIsNone(self.decide([user('加'), call('Edit', file_path='cart.js'), call('Task', description='代码评审', prompt='')]))
+        self.assertEqual(self.decide([user('加'), call('Edit', file_path='cart.js'),
+                                      call('Agent', subagent_type='Explore', description='find', prompt='review the existing code')]),
+                         self.reason)
+
+    def test_slash_command_starts_a_turn_and_bad_bytes_are_tolerated(self):
+        self.add_feature()
+        earlier = [user('加'), call('Edit', file_path='cart.js'), call('Agent', description='评审', prompt='')]
+        slash = user('<command-name>/deslop</command-name>')
+        self.assertEqual(self.decide(earlier + [slash, call('Edit', file_path='cart.js')]), self.reason)
+        raw = ('\n'.join(json.dumps(e, ensure_ascii=False) for e in [user('加'), call('Edit', file_path='cart.js')])).encode('utf-8')
+        self.transcript.write_bytes(b'\xff\xfe broken\n' + raw)
+        self.assertEqual(gate.decide({'transcript_path': str(self.transcript), 'cwd': str(self.repo)}), self.reason)
+
+    def test_review_role_reads_a_fixed_config(self):
+        with tempfile.TemporaryDirectory() as home:
+            config = Path(home) / '.claude'
+            config.mkdir()
+            (config / 'CLAUDE.md').write_text('<!-- wukong:models:start -->\n## wukong 子代理模型\n宿主: claude-code\n'
+                                              '检索: haiku\n规划: opus\n审查: sonnet（xhigh）\n测试: sonnet\n<!-- wukong:models:end -->\n',
+                                              encoding='utf-8')
+            with mock.patch.dict(os.environ, {'HOME': home}), mock.patch.object(Path, 'home', return_value=Path(home)):
+                os.environ.pop('CLAUDE_CONFIG_DIR', None)
+                self.assertEqual(gate.review_role(), '，model 传 sonnet，effort 传 xhigh')
+                (config / 'CLAUDE.md').unlink()
+                (config / 'CLAUDE.md').symlink_to(config / 'missing')
+                self.assertEqual(gate.review_role(), '，model 传 opus，effort 传 high')
+
 if __name__ == '__main__':
     unittest.main()
