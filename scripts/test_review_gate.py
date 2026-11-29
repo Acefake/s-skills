@@ -29,7 +29,7 @@ def call(name, sidechain=False, **args):
             'message': {'content': [{'type': 'tool_use', 'id': 'x', 'name': name, 'input': args}]}}
 
 
-class ReviewGateTest(unittest.TestCase):
+class GateCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -45,9 +45,24 @@ class ReviewGateTest(unittest.TestCase):
         self.addCleanup(env.stop)
 
     @property
+
     def reason(self):
         return gate.REASON.format(role=gate.review_role())
 
+    def git(self, *args):
+        subprocess.run(['git', *args], cwd=self.repo, check=True, capture_output=True)
+
+    def decide(self, entries, **extra):
+        self.transcript.write_text('\n'.join(json.dumps(e, ensure_ascii=False) for e in entries) + '\n', encoding='utf-8')
+        return gate.decide(dict({'transcript_path': str(self.transcript), 'cwd': str(self.repo)}, **extra))
+
+    def add_feature(self):
+        (self.repo / 'cart.js').write_text(
+            'export function total(items) {\n  return 0;\n}\n\nexport function discount(sum) {\n  return sum >= 100 ? 10 : 0;\n}\n',
+            encoding='utf-8')
+
+
+class ReviewGateTest(GateCase):
     def test_reason_names_the_review_role(self):
         self.assertIn('general-purpose', self.reason)
         with mock.patch.object(gate, 'MODELS', Path('/nonexistent/models.py')):
@@ -77,18 +92,6 @@ class ReviewGateTest(unittest.TestCase):
         self.assertIsNone(self.decide(turn))
         listed = {'type': 'user', 'message': {'role': 'user', 'content': [{'type': 'text', 'text': '<task-notification>done'}]}}
         self.assertIsNone(self.decide(turn[:3] + [listed, call('Edit', file_path='cart.js')]))
-
-    def git(self, *args):
-        subprocess.run(['git', *args], cwd=self.repo, check=True, capture_output=True)
-
-    def decide(self, entries, **extra):
-        self.transcript.write_text('\n'.join(json.dumps(e, ensure_ascii=False) for e in entries) + '\n', encoding='utf-8')
-        return gate.decide(dict({'transcript_path': str(self.transcript), 'cwd': str(self.repo)}, **extra))
-
-    def add_feature(self):
-        (self.repo / 'cart.js').write_text(
-            'export function total(items) {\n  return 0;\n}\n\nexport function discount(sum) {\n  return sum >= 100 ? 10 : 0;\n}\n',
-            encoding='utf-8')
 
     def test_new_export_without_review_is_blocked_once(self):
         self.add_feature()
@@ -152,8 +155,7 @@ class ReviewGateTest(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), {'decision': 'block', 'reason': self.reason})
 
 
-
-class ReviewGateEdgeTest(ReviewGateTest):
+class ReviewGateEdgeTest(GateCase):
     """评审意见里的误拦、漏拦与格式边界。"""
 
     def commit(self, message='c'):

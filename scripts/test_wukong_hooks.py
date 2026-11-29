@@ -207,7 +207,7 @@ class SessionCheckTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             home, project = Path(tmp) / 'home', Path(tmp) / 'proj' / 'sub'
             home.mkdir(); project.mkdir(parents=True)
-            env = {k: v for k, v in os.environ.items() if k != 'CLAUDE_CONFIG_DIR'}
+            env = {k: v for k, v in os.environ.items() if k not in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME')}
             env.update(HOME=str(home), USERPROFILE=str(home), WUKONG_HOME=str(Path(tmp) / 'wk'), WUKONG_JOURNAL='0')
 
             def message():
@@ -220,6 +220,15 @@ class SessionCheckTest(unittest.TestCase):
             rules.write_text('# 项目\n\n' + gi.managed_block().replace('wukong:version: ', 'wukong:version: 0.0.') + '\n', encoding='utf-8')
             self.assertIn('需更新', message())
             rules.write_text('# 项目\n\n' + gi.managed_block() + '\n', encoding='utf-8')
+            self.assertIn('最新', message())
+            rules.unlink()
+            (project / 'AGENTS.md').write_text(gi.managed_block() + '\n', encoding='utf-8')
+            self.assertIn('最新', message())
+            (project / 'AGENTS.md').unlink()
+            self.assertIn('缺失', message())
+            codex = home / '.codex'
+            codex.mkdir()
+            (codex / 'AGENTS.md').write_text(gi.managed_block() + '\n', encoding='utf-8')
             self.assertIn('最新', message())
 
     def test_missing_check_script_yields_no_result(self):
