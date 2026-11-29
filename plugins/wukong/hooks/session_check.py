@@ -6,7 +6,8 @@ build is loaded and whether the global skill instructions are current. It runs
 the read-only check in wukong-init (no --apply), never writes
 configuration, and exits silently on any error so a session always starts.
 When the local journal holds LESSON_REMINDER or more corrections/preferences
-not yet distilled, it adds one line suggesting /reflect --me (no subagent, no writes).
+not yet distilled, it adds one line suggesting /reflect --me, at most once a week
+(no subagent; the only write is a "reminded" row in the journal).
 """
 import importlib.util
 import json
@@ -31,7 +32,7 @@ STATUS_TEXT = {
 UNKNOWN_TEXT = "暂时无法确认全局技能提示词。"
 # 未归纳的纠正和偏好攒到这么多条，才提醒一次可以运行 /reflect --me。
 LESSON_REMINDER = 5
-LESSON_TEXT = "本机日志里有 {} 条纠正或偏好还没归纳成个人规则，可在合适时提醒用户运行 /reflect --me；只提一次，不打断原任务。"
+LESSON_TEXT = "本机日志里有 {} 条纠正或偏好还没归纳成个人规则，可在合适时提醒用户运行 /reflect --me；本会话只提一次，不打断原任务。"
 
 
 def run_check():
@@ -94,8 +95,11 @@ def main():
             payload = json.loads(raw.decode("utf-8"))
         except Exception:
             payload = None
-        message = build_message(run_check(), pending=pending_lessons(payload))
+        pending = pending_lessons(payload)
+        message = build_message(run_check(), pending=pending)
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}), flush=True)
+        if journal and pending >= LESSON_REMINDER:
+            journal.record_reminder()
         if journal:
             try:
                 journal.record(json.loads(raw.decode("utf-8")))

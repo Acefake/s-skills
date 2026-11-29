@@ -314,13 +314,29 @@ def record(data):
         pass
 
 
-def pending_lessons(directory=None, now=None):
-    """Count corrections and explicit preferences not yet distilled by reflect --me.
+REMIND_EVERY = 7 * 24 * 3600
 
-    Counts events after the later of profile.json's ``updated`` (where ``profile.py
-    collect`` starts) and reviewed.json's ``reviewed`` (the last --me run, even one
-    that wrote nothing), or the last 30 days when neither exists. Read-only; returns
-    0 when the journal or personal rules are turned off, or on any error.
+
+def _read_stamp(source, key):
+    """Return (data, aware datetime or None); raise when the file exists but cannot be read."""
+    data = json.loads(source.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("%s is not an object" % source.name)
+    stamp = datetime.fromisoformat(data[key]) if data.get(key) else None
+    if stamp is not None and stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return data, stamp
+
+
+def pending_lessons(directory=None, now=None):
+    """Count corrections and explicit preferences the session-start reminder should mention.
+
+    The window starts where ``profile.py collect`` starts (profile.json ``updated``, or
+    the last 30 days when there is none), moved forward to reviewed.json ``reviewed``
+    when a later --me run looked without writing rules. Returns 0 when the journal or
+    personal rules are off, when profile.json cannot be read (``--me`` would fail),
+    when a reminder was already shown in this window within the last 7 days, or on
+    any error. Read-only.
     """
     try:
         if not enabled() or sqlite3 is None:
@@ -329,28 +345,32 @@ def pending_lessons(directory=None, now=None):
         path = directory / "journal.db"
         if not path.exists():
             return 0
-        stamps = []
-        for name, key in (("profile.json", "updated"), ("reviewed.json", "reviewed")):
-            source = directory / name
-            # 单个文件读不懂只跳过它，不让另一份的时间也失效。
-            try:
-                data = json.loads(source.read_text(encoding="utf-8")) if source.exists() else None
-            except Exception:
-                continue
-            if not isinstance(data, dict):
-                continue
-            if name == "profile.json" and data.get("enabled") is False:
-                return 0
-            try:
-                stamp = datetime.fromisoformat(data[key]) if data.get(key) else None
-            except Exception:
-                stamp = None
-            if stamp:
-                stamps.append(stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc))
         now = time.time() if now is None else now
-        at = int(max(stamps).timestamp()) if stamps else int(now) - 30 * 24 * 3600
+        updated = None
+        profile_path = directory / "profile.json"
+        if profile_path.exists():
+            try:
+                profile, updated = _read_stamp(profile_path, "updated")
+            except Exception:
+                return 0
+            if profile.get("enabled") is False:
+                return 0
+        at = int(updated.timestamp()) if updated else int(now) - 30 * 24 * 3600
+        reviewed_path = directory / "reviewed.json"
+        if reviewed_path.exists():
+            try:
+                reviewed = _read_stamp(reviewed_path, "reviewed")[1]
+            except Exception:
+                reviewed = None
+            if reviewed:
+                at = max(at, int(reviewed.timestamp()))
         conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.5)
         try:
+            reminded = conn.execute(
+                "SELECT count(*) FROM events WHERE event = 'reminded' AND at >= ?",
+                (max(at, int(now) - REMIND_EVERY),)).fetchone()[0]
+            if reminded:
+                return 0
             return conn.execute(
                 "SELECT count(*) FROM events WHERE event IN ('correction', 'explicit') AND at >= ?", (at,)
             ).fetchone()[0]
@@ -358,6 +378,18 @@ def pending_lessons(directory=None, now=None):
             conn.close()
     except Exception:
         return 0
+
+
+def record_reminder(directory=None, now=None):
+    """Note that the session-start reminder was shown, so it backs off for 7 days."""
+    try:
+        if not enabled() or sqlite3 is None:
+            return
+        now = time.time() if now is None else now
+        append({"at": int(now), "ts": datetime.fromtimestamp(now, timezone.utc).astimezone().isoformat(timespec="seconds"),
+                "event": "reminded"}, directory)
+    except Exception:
+        pass
 
 
 def dump(limit=200, directory=None, out=sys.stdout):

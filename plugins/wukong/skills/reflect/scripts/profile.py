@@ -202,16 +202,31 @@ def collect(since=None, directory=None):
     return result
 
 
-def mark_reviewed(directory=None):
+def _now_stamp():
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def reviewed_at(directory):
+    """The last collect's stamp from reviewed.json, or None."""
+    try:
+        data = json.loads((directory / "reviewed.json").read_text(encoding="utf-8"))
+        stamp = datetime.fromisoformat(data["reviewed"])
+        return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def mark_reviewed(directory=None, stamp=None):
     """Record that the user just looked at the pending lessons (a --me run's collect).
 
     Only the session-start reminder reads this; collect's window still starts at
-    `updated`, so nothing is skipped when the user chose not to write rules."""
+    `updated`, so nothing is skipped when the user chose not to write rules. Pass the
+    stamp taken before collect so events logged while it ran are not skipped."""
     directory = directory or home()
     if not journal.enabled() or not (directory / "journal.db").exists():
         return
     try:
-        stamp = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+        stamp = stamp or _now_stamp()
         _write_private(directory / "reviewed.json", {"reviewed": stamp})
     except OSError:
         pass
@@ -480,16 +495,32 @@ def _sync(body, host, paths):
                             codex_home=paths.get("codex_home"), claude_config_dir=paths.get("claude_config_dir"))
 
 
+def _learned_stamp(directory, previous):
+    """Where the next collect starts after a learning run: the collect this apply
+    followed (so corrections typed while reviewing the draft are kept), else now."""
+    reviewed = reviewed_at(directory)
+    now = datetime.now(timezone.utc)
+    try:
+        before = datetime.fromisoformat(previous["updated"]) if previous.get("updated") else None
+        if before is not None and before.tzinfo is None:
+            before = before.replace(tzinfo=timezone.utc)
+    except ValueError:
+        before = None
+    if reviewed and reviewed <= now and (before is None or reviewed > before):
+        return reviewed.astimezone().isoformat(timespec="seconds")
+    return now.astimezone().isoformat(timespec="seconds")
+
+
 def store(rules, host, directory, paths, enabled=None, note=None, learned=False):
     """Write the global block first, then profile.json; roll the block back on failure.
 
-    Only a learning run (apply) moves `updated`, which is where the next collect starts;
+    Only a learning run (apply) moves `updated`, which is where the next collect starts
+    (the time of the collect it followed, see _learned_stamp);
     add, forget, undo, off and on keep it so no journal window is skipped."""
     previous = load_profile(directory)
     enabled = previous["enabled"] if enabled is None else enabled
     write = _sync(render(rules) if enabled else "", host, paths)
-    updated = (datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
-               if learned else previous.get("updated"))
+    updated = _learned_stamp(directory, previous) if learned else previous.get("updated")
     profile = {"schemaVersion": SCHEMA_VERSION, "updated": updated, "enabled": enabled, "rules": rules}
     try:
         _write_private(directory / "profile.json", profile)
@@ -621,9 +652,10 @@ def main(argv=None):
     paths = {key: getattr(args, key, None) for key in ("home", "codex_home", "claude_config_dir")}
     try:
         if args.command == "collect":
+            stamp = _now_stamp()
             result = collect(args.since)
             if args.since is None:
-                mark_reviewed()
+                mark_reviewed(stamp=stamp)
         elif args.command == "show":
             result = load_profile()
         elif args.command == "render":
