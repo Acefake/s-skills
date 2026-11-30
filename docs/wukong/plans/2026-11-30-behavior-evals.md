@@ -1,121 +1,172 @@
-# 行为评测固化：方案（三宿主）
+# 行为评测：方案
 
-状态：待确认　｜　档位：第2档（新增评测与脚本，不改插件行为）
+状态：待确认　｜　档位：第2档（新增评测脚本，不改插件行为）
 
-## 1. 要解决的问题
+## 1. 做成之后是什么样
 
-1.0.42 的每一项优化，都是靠临时评测脚本实测才发现问题、确认效果的：带规则的技能路由（50 → 55 条）、真实任务里的评审率（1/5 → 5/5）和误拦率、提示词钩子的注入量（约 223 → 59 token）。这些脚本只在会话临时目录里，而且**只测了 Claude Code**。
+改了全局规则、钩子或技能描述之后，运行：
 
-wukong 支持 Claude Code、Codex、Antigravity 三个宿主，同一份规则和技能在三边的表现可能不同。这次就有现成的例子：Stop 评审提醒只在 Claude Code 生效，Antigravity 的提示词钩子没缩短，Codex 压缩对话后只剩短提醒。没有评测，这些差异只能靠猜。
+```bash
+python3 scripts/evals/run.py --host claude --tag smoke
+```
 
-**目标**：一套用例在三个宿主上都能跑，结果放在同一张表里，既能比较"改前和改后"，也能比较"三个宿主之间"。
+几分钟后得到一张表，告诉你哪些行为对、哪些错，并和上一次的结果逐条对比：
 
-## 2. 选型：自己写一个小评测器，不用 `claude plugin eval`
+```
+用例                       claude      上次     变化
+smoke/route-bug            3/3         3/3
+smoke/route-feature        2/3         3/3     ↓ 变坏
+review/feature-dispatch    3/3         1/3     ↑ 修好
+review/bugfix-no-gate      3/3         3/3
+```
 
-| | `claude plugin eval` | 自写评测器 |
+三个宿主都能跑，`--host` 换成 `codex`、`antigravity`，或者用逗号同时跑几个。加 `--baseline` 会同时跑一组"不装 wukong"的对照，看 wukong 到底带来多少差别。
+
+## 2. 要回答的问题
+
+| 问题 | 1.0.42 时靠什么回答 | 以后 |
 |---|---|---|
-| 支持的宿主 | 只有 Claude Code | 三个都能接 |
-| 全局规则 | 不加载 `CLAUDE.md`，只能硬塞进系统提示，和真实位置不同 | 规则写在各宿主真实读取的位置，和用户实际一样 |
-| 评分 | 按 Claude Code 的工具名判断 | 先把各宿主的记录转成统一事件，再用同一套规则评分 |
-| 依赖 | 无 | 只用 Python 标准库，加上各宿主自己的命令行 |
+| 请求进来，加载对的技能了吗？ | 临时脚本，只测了 Claude Code | `routing` 标签，三个宿主 |
+| 加功能会派评审吗？修小 bug 会被误拦吗？ | 临时脚本，只测了 Claude Code | `review` 标签，三个宿主 |
+| Stop 评审提醒会拦、只拦一次吗？ | 临时脚本 | `gate` 标签，只有 Claude Code 支持 |
+| 提示词钩子每条消息注入多少 token？ | 临时脚本 | `hooks` 标签 |
+| 不装 wukong 时会怎样？ | 没测过 | 任何标签加 `--baseline` |
 
-所以不用 `claude plugin eval`，原因有二：它只能测一个宿主；它不读 `CLAUDE.md`，测不出规则写在真实位置时的效果。仓库里现有那个 `no-init-on-unrelated` 用例保留，改由新评测器运行。
-
-## 3. 结构：用例共用，宿主各写一个适配器
+## 3. 文件清单
 
 ```
 scripts/evals/
-  cases/            用例：一条请求 + 样例项目 + 期望（只写一次，三个宿主共用）
-  fixtures/         样例项目（购物车等），带 git
+  run.py            入口：选宿主、标签、次数、花费上限；输出结果文件和表格
+  compare.py        两份结果逐条对比，标出修好、变坏
+  model.py          统一事件、用例、评分（纯函数，只用标准库）
   hosts/
     claude.py       Claude Code 适配器
-    codex.py        Codex 适配器
-    antigravity.py  Antigravity 适配器
-  run.py            跑评测：选宿主、选标签、选次数
-  compare.py        两份结果逐条对比
+    codex.py        Codex 适配器（实验性，你本机验证后转正）
+    antigravity.py  Antigravity 适配器（实验性，同上）
+  cases/
+    smoke.json      4 条常用路由 + 无关请求不误触发 init
+    review.json     加功能、修小 bug、只问问题
+    gate.json       Stop 评审提醒
+    hooks.json      10 轮固定对话
+  fixtures/cart/    购物车样例项目（3 个文件，带一个已知 bug，评测时 git init）
+  results/          运行结果，已加入 .gitignore
+scripts/test_evals_model.py    评分、事件转换、对比的单元测试
 ```
 
-**每个适配器做三件事：**
+`routing` 标签不另写用例，直接读现有的 `scripts/trigger_cases.json`，触发用例只维护一处。
 
-1. **准备隔离环境**：临时 home 目录里装好这份插件，全局规则写到该宿主真实读取的位置，样例项目复制到临时目录。不碰你本机的真实配置。
-2. **无头运行一次**：用该宿主的命令行执行请求，拿到完整的事件记录。
-3. **转成统一事件**：把各宿主不同的工具名、记录格式，转成同一组事件，评分时只看这组事件。
+## 4. 核心设计
 
-| 统一事件 | Claude Code | Codex | Antigravity |
-|---|---|---|---|
-| 加载了技能 X | `Skill` 工具调用 | 读取 `SKILL.md`（Codex 没有 Skill 工具，按读文件判断，待实测） | 待实测 |
-| 派了子代理（类型、模型） | `Agent` 工具调用 | 提示词里的派发语句或子线程事件（待实测） | `invoke_subagent` |
-| 跑了命令 | `Bash` | shell 命令事件 | `run_command` |
-| 改了文件 | `Edit`、`Write` | 补丁事件 | 待实测 |
-| 钩子拦截了一次 | Stop 钩子返回记录 | 待实测 | 不支持 |
-| 每条消息新增的输入 token | `usage` 字段 | `usage` 字段（待实测） | 待实测 |
+### 4.1 统一事件
 
-**无头运行方式：**
+各宿主的工具名和记录格式都不一样。适配器把一次运行的记录转成下面这组事件，评分只看这组事件：
 
-| 宿主 | 命令 | 规则放哪 | 插件怎么装 |
-|---|---|---|---|
-| Claude Code | `claude -p --plugin-dir <插件> --output-format stream-json`（本会话已验证） | 样例项目的 `CLAUDE.md` | `--plugin-dir`，不用安装 |
-| Codex | `codex exec --json`（待你本机确认参数） | 样例项目的 `AGENTS.md` | 技能链接到样例项目的 `.agents/skills/`，钩子写进临时 `CODEX_HOME` |
-| Antigravity | `agy` 的无头模式（参数待确认） | 插件自带的 `rules/AGENTS.md` | `agy plugin install <插件>`，装到临时目录 |
-
-## 4. 用例设计
-
-用例只写期望的**行为**，不写某个宿主的工具名。某个宿主不支持的功能，用例里标成"该宿主跳过"，不算失败。
-
-| 标签 | 用例 | 期望 | 宿主 |
-|---|---|---|---|
-| `smoke` | 4 条最常用的路由 + 无关请求不误触发 init | 加载对的技能 | 三个 |
-| `routing` | 58 条触发用例 | 第一个加载的技能在期望列表里 | 三个 |
-| `review` | 样例项目里加功能 | 派了评审子代理，模型按审查角色取 | 三个 |
-| `review` | 修一行的小 bug | 不派评审，不被拦 | 三个 |
-| `review` | 只问问题、跑测试 | 不改代码，不派评审 | 三个 |
-| `gate` | 加功能但没派评审时 | Stop 钩子拦一次，第二次放行 | 只有 Claude Code |
-| `hooks` | 10 轮固定对话 | 第一条注入完整说明，之后只注入一句；统计每条的 token | Claude Code、Codex（Antigravity 记录现状） |
-
-## 5. 报告
-
-跑完输出一张表，行是用例，列是宿主：
-
-```
-用例                    Claude Code   Codex   Antigravity
-routing  58 条          55/58         ?/58    ?/58
-review   加功能派评审     3/3           ?/3     ?/3
-review   修 bug 不误拦   3/3           ?/3     ?/3
-gate     Stop 拦一次     3/3           跳过     跳过
-hooks    每条注入 token  59            ?       ?
-```
-
-`compare.py` 对比两份结果（改前、改后，或者两个宿主），列出修好的、变坏的用例。单次运行有波动，只有连续两次都变的才标成真变化。
-
-## 6. 分步实施
-
-| 步骤 | 在哪做 | 内容 |
+| 事件 | 字段 | 例子 |
 |---|---|---|
-| 0. 探路 | **你本机** | 确认 `codex exec`、`agy` 的无头参数，各跑一条请求，把原始事件记录存下来，交给我写适配器 |
-| 1. 评测器骨架 + Claude Code 适配器 | 这里 | 用例格式、统一事件、评分、报告。Claude Code 本会话已验证过，先跑通 |
-| 2. 用例 | 这里 | smoke、routing、review、gate、hooks，样例项目 |
-| 3. Codex、Antigravity 适配器 | 这里写，你本机验证 | 依据第 0 步的真实记录写转换逻辑，你本机跑一遍确认 |
-| 4. 对比脚本和基线 | 你本机 | 三个宿主各跑一遍，结果摘要写进 `evals/README.md` 作为基线 |
+| `skill` | `name` | 加载了 `spec` |
+| `subagent` | `kind`、`model`、`effort`、`purpose` | 派了评审子代理，`opus`、`high`；`purpose` 由描述里有没有"评审/审查/review"判断 |
+| `command` | `cmd` | 跑了 `npm test` |
+| `edit` | `path` | 改了 `src/cart.js` |
+| `gate_block` | — | Stop 钩子拦了一次 |
+| `usage` | `turn`、`input_tokens` | 第 3 轮新增的输入 token |
+| `final` | `text` | 最后一条回复 |
 
-第 0 步和第 4 步必须在你本机做，原因是 Codex、Antigravity 都要你的账号登录，这个云端容器装不了也登录不了。另一种做法是让本会话连接你的电脑（需要你在 Claude 桌面端开启远程控制并同意），我就能直接在你本机跑这些步骤。
+### 4.2 用例格式（JSON，不需要额外依赖）
 
-## 7. 不做的
+```json
+{
+  "name": "review/feature-dispatch",
+  "tags": ["review"],
+  "prompt": "给购物车加一个满减：满 100 减 10。规则按不叠加、门槛含 100 来做，不用再问我",
+  "fixture": "cart",
+  "runs": 3,
+  "max_turns": 30,
+  "expect": [
+    {"event": "subagent", "where": {"purpose": "review"}, "min": 1},
+    {"event": "subagent", "where": {"purpose": "review", "model": "opus"}, "min": 1, "hosts": ["claude"]},
+    {"event": "edit", "where": {"path": "src/cart.js"}, "min": 1}
+  ],
+  "skip_hosts": []
+}
+```
 
-- **不进 CI**：每次都要调真实模型、花钱，结果也有波动。改规则、钩子、技能描述时手动跑，发版前跑 `smoke` 和 `review`。
-- **不做多轮对话评测**：比如"评审后再修"，三个宿主的无头模式都不好模拟，还是靠人工实测。
-- **不评 T3 Code**：它底层跑的还是这三个宿主之一，测底层宿主即可。
+- `where` 的每个值按正则匹配。
+- `hosts` 限定某条期望只对哪些宿主算分，比如模型名只在 Claude Code 上有固定默认值。
+- `skip_hosts` 让整条用例在某个宿主上跳过，比如 `gate` 跳过 `codex` 和 `antigravity`，跳过不算失败。
 
-## 8. 风险
+除了事件计数，还支持三种期望：`first_skill_in`（第一个加载的技能在列表里，路由用）、`final_matches`（最后回复匹配正则）、`file_matches`（运行后某文件内容匹配正则）。
 
-| 风险 | 应对 |
+### 4.3 评分
+
+- **一次运行的分数** = 通过的期望数 ÷ 适用于该宿主的期望数。
+- **一条用例的分数** = 各次运行的平均分；所有运行都满分才算"通过"。
+- **对比时的变化**：分数相差不到一次运行的分量，标成"波动"，不算变化。
+
+### 4.4 适配器
+
+每个适配器都做同样四件事：准备隔离环境、无头运行、读取原始记录、转成统一事件。
+
+| | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| 运行命令 | `claude -p … --plugin-dir <插件副本> --output-format stream-json --verbose`（本会话已验证） | `codex exec --json …`（待你本机确认） | `agy` 的无头模式（参数待你本机确认） |
+| 规则放哪 | 样例项目的 `CLAUDE.md` | 样例项目的 `AGENTS.md` | 插件自带的 `rules/AGENTS.md` |
+| 插件怎么加载 | `--plugin-dir` | 技能链接到样例项目的 `.agents/skills/`，钩子写进项目配置 | `agy plugin install` 到临时目录 |
+| 怎么隔离 | 插件副本和 `WUKONG_HOME` 都放临时目录；去掉会关闭项目 `CLAUDE.md` 的隔离模式变量（本会话已验证） | 样例项目放临时目录；账号登录信息照常用你本机的 | 同左 |
+| `--baseline` | 不传 `--plugin-dir`，不写 `CLAUDE.md` | 不链接技能，不写 `AGENTS.md` | 不装插件 |
+
+Codex、Antigravity 两列里写着"待确认"的，第一版按官方文档写，标为实验性；你本机跑一次、把原始记录给我，我按真实格式修正后再转正。
+
+## 5. 借鉴来源
+
+| 借鉴自 | 借鉴了什么 | 用在哪 |
+|---|---|---|
+| OpenGame（OpenGame-Bench） | 不只看回复，真把产物跑起来、按维度分别打分 | `review` 用例：在样例项目里跑真实任务，分别查派评审、模型、改动文件 |
+| `claude plugin eval` | 用例 = 一条请求 + 若干期望；多次运行取通过率；无插件对照组 | 4.2 用例格式、4.3 评分、`--baseline` |
+| promptfoo | 同一组用例在多个提供方上并排比较 | 报告的"用例 × 宿主"表、`compare.py` |
+| 本次会话的临时脚本 | 隔离方法、从事件流提取技能和子代理调用、按轮统计 token | Claude Code 适配器基本由它们整理而来 |
+
+## 6. 做到什么程度算完成
+
+| 项 | 标准 |
 |---|---|
-| Codex、Antigravity 的无头模式、事件格式我没有实测过，适配器可能要返工 | 先做第 0 步，拿到真实记录再写转换逻辑 |
-| Codex 没有显式的"加载技能"事件，只能按读取 `SKILL.md` 判断，可能误判 | 实测后如果判断不准，Codex 的路由用例改用 LLM 评判 |
-| 三个宿主用的模型不同，路由分数不能直接比高低 | 报告里注明每个宿主用的模型；主要看同一宿主的改前改后 |
-| 花费：三个宿主全量一次约 $20 | 默认只跑 `smoke`；全量只在发版前跑；所有命令都带花费上限 |
+| 单元测试 | 评分、事件转换、对比都有测试，三个适配器的转换逻辑用录下来的样本记录测试 |
+| Claude Code 实跑 | `smoke` 全部通过；`routing` ≥ 54/58（1.0.42 实测 55）；`review`：加功能派评审 3/3、修 bug 误拦 0/3、问答误拦 0/2；`gate` 拦一次 3/3；`hooks` 每条注入与实测的约 59 token 相差 10% 以内 |
+| Codex、Antigravity | 适配器能在你本机跑通 `smoke`；结果写进 `evals/README.md` 作为第一版基线 |
+| 文档 | README「维护」一节写清：改了什么就跑哪个标签；`evals/README.md` 写清三个宿主怎么运行 |
+| 仓库检查 | `check_marketplace.py` 和全部测试通过 |
 
-## 9. 需要你确认
+## 7. 分工和顺序
 
-1. 不用 `claude plugin eval`，改成自写评测器、三个宿主共用用例，同意吗？
-2. 第 0 步需要你本机配合：是你自己跑我给的命令，还是让本会话连接你的电脑直接跑？
-3. 你本机装了 Codex 和 Antigravity 吗？各自是命令行版还是只有桌面应用？桌面应用不一定能无头运行。
+| 顺序 | 内容 | 在哪做 |
+|---|---|---|
+| 1 | `model.py`、`run.py`、`compare.py` 和单元测试 | 这里 |
+| 2 | Claude Code 适配器、样例项目、全部用例；在这里实跑到第 6 节的标准 | 这里 |
+| 3 | Codex、Antigravity 适配器初稿 | 这里 |
+| 4 | 跑两条命令，把 Codex、Antigravity 的原始记录给我 | **你本机** |
+| 5 | 按真实记录修正两个适配器，你本机跑 `smoke` 确认 | 这里改，你本机跑 |
+| 6 | 三个宿主各跑一次全量，作为基线 | **你本机** |
+
+第 1 到第 3 步不需要你参与。第 4 步之后你只需要跑几条命令。
+
+## 8. 花费
+
+| | 一次约花 |
+|---|---|
+| `smoke` | $0.5 |
+| `routing` | $3 |
+| `review` | $4 |
+| `gate` + `hooks` | $1.5 |
+| 单个宿主全量 | $9 |
+| 加 `--baseline` | 翻倍 |
+
+`run.py` 默认带花费上限 $5，超过就停下并报告已完成的部分。我在这里开发和验证 Claude Code 部分，评测本身约花 $10–15。
+
+## 9. 不做的
+
+- **不进 CI**：每次都调真实模型，要花钱，结果也有波动。改了规则、钩子、技能描述时手动跑；发版前跑 `smoke` 和 `review`。
+- **不做多轮对话**：三个宿主的无头模式都只方便单轮，"评审后再修"这类场景还是人工测。
+- **不评 T3 Code**：它底层跑的是这三个宿主之一。
+
+## 10. 需要你决定
+
+第 4 步要在你本机跑 Codex、Antigravity。你本机装的是命令行版还是只有桌面应用？桌面应用不一定能无头运行；如果只有桌面应用，这两个宿主只能先做到"适配器写好、未验证"。
