@@ -12,8 +12,9 @@ $iconAsset = Join-Path $pluginSource 'assets\wukong-icon.png'
 $serverBundle = Join-Path $pluginSource 'dist\server.mjs'
 $appBundle = Join-Path $pluginSource 'dist\app.html'
 $skillFile = Join-Path $pluginSource 'skills\wukong-panel\SKILL.md'
+$sidecarManifest = Join-Path $pluginSource 'sidecars\panel\sidecar.json'
 
-foreach ($req in @($manifest, $mcpJson, $mcpConfig, $iconAsset, $serverBundle, $appBundle, $skillFile)) {
+foreach ($req in @($manifest, $mcpJson, $mcpConfig, $iconAsset, $serverBundle, $appBundle, $skillFile, $sidecarManifest)) {
     if (-not (Test-Path -LiteralPath $req)) {
         throw "Missing required plugin artifact: $req. Run 'npm run build' first."
     }
@@ -45,6 +46,7 @@ if (Test-Path -LiteralPath $target) {
 New-Item -ItemType Directory -Path (Join-Path $target 'assets') -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $target 'dist') -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $target 'skills\wukong-panel') -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $target 'sidecars\panel') -Force | Out-Null
 
 Copy-Item -LiteralPath $manifest -Destination (Join-Path $target 'plugin.json') -Force
 Copy-Item -LiteralPath $mcpJson -Destination (Join-Path $target 'mcp.json') -Force
@@ -53,6 +55,7 @@ Copy-Item -LiteralPath $iconAsset -Destination (Join-Path $target 'assets\wukong
 Copy-Item -LiteralPath $serverBundle -Destination (Join-Path $target 'dist\server.mjs') -Force
 Copy-Item -LiteralPath $appBundle -Destination (Join-Path $target 'dist\app.html') -Force
 Copy-Item -LiteralPath $skillFile -Destination (Join-Path $target 'skills\wukong-panel\SKILL.md') -Force
+Copy-Item -LiteralPath $sidecarManifest -Destination (Join-Path $target 'sidecars\panel\sidecar.json') -Force
 Set-Content -LiteralPath $marker -Value "managed by $pluginSource" -Encoding UTF8
 
 Write-Host "Installed Wukong Panel runtime to: $target"

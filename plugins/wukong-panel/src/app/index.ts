@@ -7,7 +7,6 @@ import { z } from 'zod/v4';
 import { buildFullSquadDemoState } from '../demo-storyboard.js';
 import {
   computeReviewVerdict,
-  type AgentStatus,
   type FindingStatus,
   type PipelineState,
   type ReviewFinding,
@@ -15,19 +14,24 @@ import {
   type ScreenshotEntry,
   type Severity,
   type StageId,
-  type StageStatus,
 } from '../types.js';
 import {
+  buildStageTimelineGroups,
   ConcurrencyLimiter,
   deriveUnifiedAgents,
   reconstructPipelineAtScrub,
   ScreenshotCache,
   shouldApplyStateVersion,
   toFileUri,
+  type StageTimelineGroup,
 } from './helpers.js';
 import { createIcon, type IconName } from './icons.js';
 import { buildPixelCloudFormationCanvas } from './pipeline-canvas.js';
-import { createPixelHeaderAvatar, PIXEL_ROLE_PALETTE } from './pixel-art.js';
+import {
+  createPixelHeaderAvatar,
+  createPixelRoleAvatar,
+  PIXEL_ROLE_PALETTE,
+} from './pixel-art.js';
 
 type ActiveTab = 'pipeline' | 'screenshots' | 'findings';
 type InspectorSelection = { kind: 'agent'; id: string } | { kind: 'stage'; id: StageId } | null;
@@ -54,6 +58,7 @@ let currentState: PipelineState | null = null;
 let currentVerdict: ReviewVerdict | null = null;
 let activeTab: ActiveTab = 'pipeline';
 let selection: InspectorSelection = null;
+const expandedStageOverrides = new Map<StageId, boolean>();
 let scrubCount: number | null = null; // null = Live
 let replayTimer: number | null = null;
 let replaySpeed: 1 | 2 = 1;
@@ -73,10 +78,21 @@ let lightboxItem: { entry: ScreenshotEntry; dataUrl: string } | null = null;
 let lastLightboxShotId: string | null = null;
 
 const limiter = new ConcurrencyLimiter(MAX_IN_FLIGHT);
-const isBrowserCompanion = window.parent === window;
+const isBrowserCompanion =
+  window.parent === window || document.documentElement.dataset.wpTransport === 'http';
+const sidecarUiToken =
+  new URLSearchParams(window.location.search).get('token')?.trim() || null;
 let pollInFlight = false;
 let lastKnownVersion: number | undefined;
 let companionEventSource: EventSource | null = null;
+
+function companionPostHeaders(): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    'X-Wukong-Panel': '1',
+    ...(sidecarUiToken ? { 'X-Sidecar-Token': sidecarUiToken } : {}),
+  };
+}
 
 async function callBrowserCompanionApi<T>(
   name: string,
@@ -106,7 +122,7 @@ async function callBrowserCompanionApi<T>(
   if (name === 'panel_set_finding_status') {
     const res = await fetch('/api/finding-status', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Wukong-Panel': '1' },
+      headers: companionPostHeaders(),
       body: JSON.stringify({ id: args.id, status: args.status }),
     });
     const data = (await res.json()) as Record<string, unknown>;
@@ -116,7 +132,7 @@ async function callBrowserCompanionApi<T>(
   if (name === 'panel_demo_action') {
     const res = await fetch('/api/demo', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Wukong-Panel': '1' },
+      headers: companionPostHeaders(),
       body: JSON.stringify({ action: args.action }),
     });
     const data = (await res.json()) as Record<string, unknown>;
@@ -222,25 +238,6 @@ function formatTime(iso?: string): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-function statusLabel(status: StageStatus): string {
-  switch (status) {
-    case 'pending': return '待推进';
-    case 'running': return '进行中';
-    case 'done': return '已完成';
-    case 'failed': return '失败';
-    case 'skipped': return '已跳过';
-  }
-}
-
-function agentStatusLabel(status: AgentStatus): string {
-  switch (status) {
-    case 'working': return '工作中';
-    case 'waiting': return '待命中';
-    case 'done': return '已完成';
-    case 'blocked': return '受阻';
-  }
-}
-
 function findingStatusLabel(status: FindingStatus): string {
   switch (status) {
     case 'open': return '未解决';
@@ -264,6 +261,7 @@ function applyState(next: PipelineState, verdict?: ReviewVerdict): void {
     stopReplay();
     scrubCount = null;
     selection = null;
+    expandedStageOverrides.clear();
   }
 
   if (prevVersion !== next.version) {
@@ -278,7 +276,9 @@ function applyState(next: PipelineState, verdict?: ReviewVerdict): void {
     }
     if (!selection && workers.length > 0) {
       const activeWorker = workers.find((a) => a.status === 'working' || a.status === 'blocked');
-      selection = { kind: 'agent', id: (activeWorker ?? workers[0]).id };
+      if (activeWorker) {
+        selection = { kind: 'agent', id: activeWorker.id };
+      }
     }
   }
   render();
@@ -429,6 +429,7 @@ async function runDemoAction(action: 'load' | 'reset'): Promise<void> {
     stopReplay();
     scrubCount = null;
     selection = null;
+    expandedStageOverrides.clear();
     screenshotCache.clear();
     if (res.state) {
       let nextState = res.state;
@@ -589,37 +590,10 @@ function buildHeader(state: PipelineState): HTMLElement {
   const header = el('header', 'wp-header');
 
   const left = el('div', 'wp-title-group');
-  left.append(createPixelHeaderAvatar(34));
+  left.append(createPixelHeaderAvatar(30));
   left.append(el('h1', 'wp-title', state.title));
-  left.append(el('span', 'wp-badge wp-badge-tier wp-num', `T${state.tier}`));
 
-  const isReplay = scrubCount !== null && scrubCount < state.events.length;
-  const liveBadge = el('span', isReplay ? 'wp-badge wp-live-pill is-replay wp-num' : 'wp-badge wp-live-pill');
-  const dot = el('span', isReplay ? 'wp-live-dot is-replay' : 'wp-live-dot');
-  liveBadge.append(dot, document.createTextNode(isReplay ? `回放 #${scrubCount}` : 'Live'));
-  left.append(liveBadge);
-
-  const right = el('div', 'wp-actions');
-  right.append(
-    iconButton(
-      'play',
-      '演练动画',
-      'wp-btn wp-btn-sm wp-btn-gold',
-      () => void runDemoAction('load'),
-      pendingMutations.has('demo:load'),
-    ),
-  );
-  right.append(
-    iconButton(
-      'trash',
-      '清空',
-      'wp-btn wp-btn-sm',
-      () => void runDemoAction('reset'),
-      pendingMutations.has('demo:reset'),
-    ),
-  );
-
-  header.append(left, right);
+  header.append(left, el('span', 'wp-badge wp-badge-tier wp-num', `T${state.tier}`));
   return header;
 }
 
@@ -656,6 +630,107 @@ function buildTabs(state: PipelineState): HTMLElement {
     nav.append(btn);
   }
   return nav;
+}
+
+function buildStageTimelineRow(
+  group: StageTimelineGroup,
+  isExpanded: boolean,
+  verdict: ReviewVerdict,
+  onToggle: () => void,
+): HTMLElement {
+  const row = el('div', `wp-st-row status-${group.status}${isExpanded ? ' is-expanded' : ''}`);
+
+  const rail = el('div', 'wp-st-rail');
+  rail.append(el('span', `wp-st-dot status-${group.status}`), el('span', 'wp-st-line'));
+
+  const body = el('div', 'wp-st-body');
+  const canCollapse = group.status !== 'running' && group.status !== 'failed';
+  const headBtn = el('button', 'wp-st-head');
+  headBtn.type = 'button';
+  headBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+  if (!canCollapse && isExpanded) {
+    headBtn.classList.add('is-pinned');
+    headBtn.disabled = true;
+  } else {
+    headBtn.onclick = onToggle;
+  }
+
+  const headLeft = el('span', 'wp-st-head-left');
+  headLeft.append(
+    el('span', 'wp-st-title', group.label),
+    el('span', `wp-st-pill status-${group.status}`, group.statusText),
+  );
+  if (group.stageId === 'review' && verdict.code !== 'mergeable') {
+    headLeft.append(
+      el(
+        'span',
+        verdict.code === 'block' ? 'wp-badge wp-sev-P0' : 'wp-badge wp-sev-P1',
+        `P0:${verdict.p0} P1:${verdict.p1}`,
+      ),
+    );
+  }
+
+  const timeText = formatTime(group.latestAt);
+  const headRight = el('span', 'wp-st-head-right wp-num');
+  if (isExpanded) {
+    headRight.textContent = canCollapse && timeText
+      ? `收起 ▴ · ${timeText}`
+      : canCollapse
+        ? '收起 ▴'
+        : timeText;
+  } else {
+    const countLabel = group.entries.length > 0 ? `${group.entries.length} 条明细 ▾` : '展开 ▾';
+    headRight.textContent = timeText ? `${countLabel} · ${timeText}` : countLabel;
+  }
+
+  headBtn.append(headLeft, headRight);
+  body.append(headBtn);
+
+  if (isExpanded) {
+    const card = el('div', `wp-st-card status-${group.status}`);
+    const role = group.primaryAgent?.role ?? 'coordinator';
+    card.append(createPixelRoleAvatar(role, 34));
+
+    const textCol = el('div', 'wp-st-card-text');
+    const titleEl = el('div', 'wp-st-card-title');
+    if (group.primaryAgent) {
+      const roleTitle = group.primaryAgent.task?.trim() || PIXEL_ROLE_PALETTE[role]?.label || '分身';
+      titleEl.append(
+        el('span', 'wp-st-actor-code', group.primaryAgent.name),
+        document.createTextNode(` · ${roleTitle}`),
+      );
+    } else {
+      titleEl.textContent = `${group.label} · ${group.statusText}`;
+    }
+    textCol.append(titleEl, el('div', 'wp-st-card-desc', group.headline));
+    card.append(textCol);
+    body.append(card);
+
+    if (group.entries.length > 1) {
+      const details = el('div', 'wp-st-details');
+      for (const entry of group.entries.slice(1)) {
+        const item = el('div', 'wp-st-detail-row');
+        const msg = el('span', 'wp-st-detail-msg');
+        if (entry.actor) {
+          msg.append(el('span', 'wp-st-actor', `${entry.actor}: `));
+        }
+        msg.append(document.createTextNode(entry.text));
+        item.append(msg, el('span', 'wp-st-detail-time wp-num', formatTime(entry.at)));
+        details.append(item);
+      }
+      body.append(details);
+    }
+  } else {
+    const summary = el('div', 'wp-st-summary');
+    if (group.primaryAgent) {
+      summary.append(el('span', 'wp-st-actor', `${group.primaryAgent.name}: `));
+    }
+    summary.append(document.createTextNode(group.headline));
+    body.append(summary);
+  }
+
+  row.append(rail, body);
+  return row;
 }
 
 function buildPipelineTab(state: PipelineState, verdict: ReviewVerdict): HTMLElement {
@@ -764,19 +839,6 @@ function buildPipelineTab(state: PipelineState, verdict: ReviewVerdict): HTMLEle
     speedBtn.textContent = `${replaySpeed}x`;
     liveBtn.disabled = !snapshot.isReplay;
 
-    // Keep header Live/Replay badge in sync without rebuilding #app
-    const headerLivePill = document.querySelector<HTMLElement>('.wp-live-pill');
-    if (headerLivePill) {
-      headerLivePill.className = snapshot.isReplay
-        ? 'wp-badge wp-live-pill is-replay wp-num'
-        : 'wp-badge wp-live-pill';
-      const dot = el('span', snapshot.isReplay ? 'wp-live-dot is-replay' : 'wp-live-dot');
-      headerLivePill.replaceChildren(
-        dot,
-        document.createTextNode(snapshot.isReplay ? `回放 #${visibleCount}` : 'Live'),
-      );
-    }
-
     // 2. Compact 6-Stage Progress Ribbon
     const ribbon = el('div', 'wp-stage-ribbon');
     ribbon.setAttribute('aria-label', '流水线阶段进度');
@@ -799,6 +861,7 @@ function buildPipelineTab(state: PipelineState, verdict: ReviewVerdict): HTMLEle
       chip.append(document.createTextNode(stage.label.split(' ')[0]));
       chip.onclick = () => {
         selection = { kind: 'stage', id: stage.id };
+        expandedStageOverrides.set(stage.id, true);
         syncInPlace();
       };
       ribbon.append(chip);
@@ -821,86 +884,61 @@ function buildPipelineTab(state: PipelineState, verdict: ReviewVerdict): HTMLEle
       recentAgentId: snapshot.recentAgentId,
       onSelectAgent: (id) => {
         selection = { kind: 'agent', id };
+        expandedStageOverrides.clear();
         syncInPlace();
       },
     });
 
-    // 4. Flat Inspector + Event Feed
-    const inspector = el('div', 'wp-inspector');
-    const head = el('div', 'wp-inspector-head');
-
-    const verdictChip = el(
-      'span',
-      verdict.code === 'block'
-        ? 'wp-badge wp-sev-P0'
-        : verdict.code === 'fix_before_merge'
-          ? 'wp-badge wp-sev-P1'
-          : 'wp-badge wp-sev-P2',
-      `${verdict.label} · P0:${verdict.p0} P1:${verdict.p1}`,
+    // 4. Collapsible Stage Timeline Stepper
+    const inspector = el('div', 'wp-stage-timeline');
+    const groups = buildStageTimelineGroups(
+      snapshot.stages,
+      unifiedAgents,
+      snapshot.visibleEvents,
     );
 
-    if (selection?.kind === 'stage') {
-      const stage =
-        snapshot.stages.find((s) => s.id === selection!.id) ?? snapshot.stages[0];
-      head.append(
-        el(
-          'strong',
-          undefined,
-          `${stage.label} · ${statusLabel(stage.status)}${stage.updatedAt ? ` (${formatTime(stage.updatedAt)})` : ''}`,
-        ),
-        verdictChip,
-      );
-      inspector.append(
-        head,
-        el('div', 'wp-inspector-summary', stage.summary ?? '等待流水线推进到此阶段。'),
-      );
-    } else {
-      const chosen =
-        unifiedAgents.find((a) => a.id === activeAgentId) ?? unifiedAgents[0];
-      if (chosen) {
-        const roleLabel = PIXEL_ROLE_PALETTE[chosen.role]?.label ?? '分身';
-        head.append(
-          el(
-            'strong',
-            undefined,
-            `${isSyntheticSingle ? chosen.group : `@${chosen.name}`} · ${roleLabel} · ${agentStatusLabel(chosen.status)}${isSyntheticSingle ? '' : `（${chosen.group}）`}`,
-          ),
-          verdictChip,
-        );
-        inspector.append(
-          head,
-          el(
-            'div',
-            'wp-inspector-summary',
-            chosen.lastMessage ?? chosen.task ?? `更新于 ${formatTime(chosen.updatedAt)}`,
-          ),
-        );
-      }
-    }
-
-    const visibleReversed = [...snapshot.visibleEvents].reverse();
-    if (visibleReversed.length === 0) {
+    if (groups.length === 0) {
       inspector.append(
         el(
           'div',
           'wp-shot-placeholder',
           total === 0
-            ? '暂无事件，点右上角「演练动画」或调用 wukong_panel_stage / wukong_panel_agent 同步进度。'
+            ? '暂无事件，调用 wukong_panel_stage / wukong_panel_agent 同步进度。'
             : '已回退到流水线起点。',
         ),
       );
     } else {
-      const list = el('div', 'wp-event-list');
-      for (const ev of visibleReversed) {
-        const row = el('div', 'wp-event-row');
-        row.append(
-          el('span', 'wp-event-seq wp-num', `#${ev.seq}`),
-          el('span', 'wp-event-msg', ev.message),
-          el('span', 'wp-event-time wp-num', formatTime(ev.at)),
+      const hasRunningOrFailed = groups.some(
+        (g) => g.status === 'running' || g.status === 'failed',
+      );
+      const groupMatchesSelection = (g: StageTimelineGroup): boolean => {
+        if (!selection) return false;
+        if (selection.kind === 'stage') return g.stageId === selection.id;
+        return (
+          g.primaryAgent?.id === selection.id ||
+          g.entries.some((e) => e.actorId === selection!.id)
         );
-        list.append(row);
-      }
-      inspector.append(list);
+      };
+      const hasMatchedSelection = groups.some(groupMatchesSelection);
+      groups.forEach((group, idx) => {
+        const override = expandedStageOverrides.get(group.stageId);
+        const defaultExpanded =
+          group.status === 'running' ||
+          group.status === 'failed' ||
+          groupMatchesSelection(group) ||
+          (!hasRunningOrFailed && !hasMatchedSelection && idx === 0);
+        const isExpanded =
+          group.status === 'running' || group.status === 'failed'
+            ? true
+            : (override ?? defaultExpanded);
+
+        inspector.append(
+          buildStageTimelineRow(group, isExpanded, verdict, () => {
+            expandedStageOverrides.set(group.stageId, !isExpanded);
+            syncInPlace();
+          }),
+        );
+      });
     }
 
     bodyHost.replaceChildren(ribbon, canvas, inspector);
@@ -1200,7 +1238,7 @@ function buildFindingsTab(state: PipelineState, verdict: ReviewVerdict): HTMLEle
       'div',
       'wp-empty',
       state.findings.length === 0
-        ? '暂无评审项。可调用 wukong_panel_finding 写入，或点击右上角「演练动画」。'
+        ? '暂无评审项。可调用 wukong_panel_finding 写入。'
         : '当前筛选条件下没有匹配的评审项。',
     );
     wrap.append(empty);
@@ -1393,6 +1431,18 @@ async function bootstrapBrowserCompanion(): Promise<void> {
   };
   syncTheme();
   mq?.addEventListener?.('change', syncTheme);
+
+  window.addEventListener('message', (event) => {
+    const data = event.data as { type?: unknown; theme?: unknown } | null;
+    if (
+      data &&
+      typeof data === 'object' &&
+      data.type === 'theme-change' &&
+      (data.theme === 'light' || data.theme === 'dark')
+    ) {
+      applyThemeAndVars(data.theme);
+    }
+  });
 
   await pollStateOnce();
 

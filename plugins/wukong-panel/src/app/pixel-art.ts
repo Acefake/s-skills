@@ -113,6 +113,35 @@ export function createPixelHeaderAvatar(height = 34): HTMLElement {
 }
 
 /**
+ * Mini 16-bit pixel Wukong avatar for stage timeline focus cards.
+ */
+export function createPixelRoleAvatar(role: AgentRole, height = 34): HTMLElement {
+  const sprites = getSpriteBundle();
+  if (sprites) {
+    const meta =
+      role === 'coordinator'
+        ? null
+        : (SPRITE_META[role as Exclude<AgentRole, 'coordinator'>] ?? SPRITE_META.author);
+    const src = meta ? sprites[meta.key] : sprites.header;
+    const aspect = meta ? meta.aspect : HEADER_ASPECT;
+    if (src) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '';
+      img.setAttribute('aria-hidden', 'true');
+      img.className = 'wp-stage-avatar';
+      img.width = Math.round(height * aspect);
+      img.height = height;
+      return img;
+    }
+  }
+  const fallback = document.createElement('span');
+  fallback.className = 'wp-stage-avatar';
+  fallback.setAttribute('aria-hidden', 'true');
+  return fallback;
+}
+
+/**
  * Full-body 16-bit pixel Wukong clone centered horizontally around x=0, bottom feet anchored at y=0.
  */
 export function renderPixelWukongClone(role: AgentRole, height = 98): SVGGElement {

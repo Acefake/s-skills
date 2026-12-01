@@ -17,6 +17,8 @@ let reconstructPipelineAtScrub;
 let groupAgentsByIsland;
 let deriveUnifiedAgents;
 let computeCloudFormationLayout;
+let parseTimelineEvent;
+let buildStageTimelineGroups;
 let buildFullSquadDemoState;
 
 before(async () => {
@@ -49,6 +51,8 @@ before(async () => {
   groupAgentsByIsland = mod.groupAgentsByIsland;
   deriveUnifiedAgents = mod.deriveUnifiedAgents;
   computeCloudFormationLayout = mod.computeCloudFormationLayout;
+  parseTimelineEvent = mod.parseTimelineEvent;
+  buildStageTimelineGroups = mod.buildStageTimelineGroups;
   buildFullSquadDemoState = demoMod.buildFullSquadDemoState;
 });
 
@@ -378,4 +382,118 @@ test('computeCloudFormationLayout keeps 1..5 islands and multi-clone clouds non-
       }
     }
   }
+});
+
+test('parseTimelineEvent and buildStageTimelineGroups group by stage, strip raw syntax, and deduplicate', () => {
+  const agents = [
+    {
+      id: 'qa-tester',
+      name: 'qa-tester',
+      role: 'tester',
+      group: '验证与评审',
+      status: 'done',
+      task: '复跑校验',
+      updatedAt: 't2',
+    },
+    {
+      id: 'pro-verifier',
+      name: 'pro-verifier',
+      role: 'verifier',
+      group: '验证与评审',
+      status: 'working',
+      task: '独立只读审查',
+      updatedAt: 't4',
+    },
+  ];
+  const agentMap = new Map(agents.map((a) => [a.id, a]));
+
+  const parsedAgent = parseTimelineEvent(
+    {
+      seq: 16,
+      at: '2026-12-01T07:17:22.000Z',
+      stageId: 'review',
+      kind: 'agent',
+      message: '@pro-verifier [working]: 正在核验 pitfalls.md 无损性',
+    },
+    agentMap,
+  );
+  assert.equal(parsedAgent.actor, 'pro-verifier');
+  assert.equal(parsedAgent.actorRole, 'verifier');
+  assert.equal(parsedAgent.text, '正在核验 pitfalls.md 无损性');
+
+  const parsedStage = parseTimelineEvent(
+    {
+      seq: 14,
+      at: '2026-12-01T07:17:19.000Z',
+      stageId: 'verify',
+      kind: 'stage',
+      message: '[verify] done: SKILL.md 降至 20,992B，agy 截断警告已清零',
+    },
+    agentMap,
+  );
+  assert.equal(parsedStage.actor, undefined);
+  assert.equal(parsedStage.text, 'SKILL.md 降至 20,992B，agy 截断警告已清零');
+
+  const stages = [
+    { id: 'spec', label: '需求 spec', status: 'done', summary: '定位超限 262B 根因', updatedAt: 't0' },
+    { id: 'plan', label: '计划 plan', status: 'pending' },
+    { id: 'implement', label: '实现 implement', status: 'done', summary: '抽离 pitfalls.md', updatedAt: 't1' },
+    { id: 'verify', label: '验证 verify', status: 'done', summary: '校验全绿', updatedAt: 't3' },
+    { id: 'review', label: '评审 review', status: 'running', summary: '只读核验中', updatedAt: 't4' },
+    { id: 'deliver', label: '交付 deliver', status: 'pending' },
+  ];
+  const events = [
+    { seq: 11, at: 't1', stageId: 'verify', kind: 'stage', message: '[verify] running: 派发测试分身' },
+    { seq: 12, at: 't2', stageId: 'verify', kind: 'agent', message: '@qa-tester [done]: SKILL.md 降至 20,992B' },
+    { seq: 13, at: 't3', stageId: 'verify', kind: 'stage', message: '[verify] done: SKILL.md 降至 20,992B' },
+    { seq: 14, at: 't4', stageId: 'review', kind: 'agent', message: '@pro-verifier [working]: 核验 pitfalls.md 8 条无损' },
+  ];
+
+  const groups = buildStageTimelineGroups(stages, agents, events);
+  // Pending stages with zero events (plan, deliver) are excluded
+  assert.deepEqual(
+    groups.map((g) => g.stageId),
+    ['review', 'verify', 'implement', 'spec'],
+  );
+  // Running stage surfaces first
+  assert.equal(groups[0].statusText, '进行中');
+  assert.equal(groups[0].primaryAgent?.id, 'pro-verifier');
+  assert.equal(groups[0].headline, '核验 pitfalls.md 8 条无损');
+
+  // Verify stage deduplicated identical seq 12 and seq 13 messages -> 2 unique entries
+  const verifyGroup = groups[1];
+  assert.equal(verifyGroup.statusText, '已通过');
+  assert.equal(verifyGroup.entries.length, 2);
+  assert.equal(verifyGroup.headline, 'SKILL.md 降至 20,992B');
+  assert.equal(verifyGroup.primaryAgent?.id, 'qa-tester');
+  assert.equal(verifyGroup.entries[0].actorId, 'qa-tester');
+
+  // id !== name resolution + multi-agent stage entries preserve distinct actorId
+  const aliasedAgents = [
+    { id: 'worker-a', name: '前端分身', role: 'author', group: '实现', status: 'done', updatedAt: 't1' },
+    { id: 'worker-b', name: '文档分身', role: 'docs', group: '实现', status: 'done', updatedAt: 't2' },
+  ];
+  const aliasedGroups = buildStageTimelineGroups(
+    [{ id: 'implement', label: '实现 implement', status: 'done', updatedAt: 't2' }],
+    aliasedAgents,
+    [
+      { seq: 1, at: 't1', stageId: 'implement', kind: 'agent', message: '@worker-a [done]: 完成核心代码' },
+      { seq: 2, at: 't2', stageId: 'implement', kind: 'agent', message: '@worker-b [done]: 同步 README 文档' },
+    ],
+  );
+  assert.equal(aliasedGroups[0].primaryAgent?.id, 'worker-b');
+  assert.equal(aliasedGroups[0].primaryAgent?.name, '文档分身');
+  assert.ok(aliasedGroups[0].entries.some((e) => e.actorId === 'worker-a'));
+
+  // Full 7-role demo at beat 20: failed review and running implement both surface at the top
+  const fullDemo = buildFullSquadDemoState({ version: 1, runId: 'demo-st' });
+  const snap20 = reconstructPipelineAtScrub(fullDemo, 20);
+  const groups20 = buildStageTimelineGroups(snap20.stages, snap20.agents, snap20.visibleEvents);
+  assert.ok(['implement', 'review'].includes(groups20[0].stageId));
+  assert.ok(['implement', 'review'].includes(groups20[1].stageId));
+
+  // Full completed demo: deliver surfaces first (idx 0)
+  const snapLive = reconstructPipelineAtScrub(fullDemo, null);
+  const groupsLive = buildStageTimelineGroups(snapLive.stages, snapLive.agents, snapLive.visibleEvents);
+  assert.equal(groupsLive[0].stageId, 'deliver');
 });

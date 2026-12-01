@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -11,11 +12,15 @@ const MAX_SSE_CLIENTS = 16;
 
 const COMPANION_CSP =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const SIDECAR_CSP =
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
 export interface WebCompanionOptions {
   store: PanelStore;
   appHtmlPath: string;
   port?: number;
+  sidecarMode?: boolean;
+  sidecarToken?: string;
 }
 
 export interface WebCompanionHandle {
@@ -52,7 +57,17 @@ function isAllowedHost(req: IncomingMessage, boundPort: number): boolean {
   return host === `127.0.0.1:${boundPort}` || host === `localhost:${boundPort}`;
 }
 
-function isAllowedPost(req: IncomingMessage, boundPort: number): boolean {
+function tokensMatch(expected: string, actual: string): boolean {
+  const a = Buffer.from(expected, 'utf-8');
+  const b = Buffer.from(actual, 'utf-8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function isAllowedPost(
+  req: IncomingMessage,
+  boundPort: number,
+  sidecarToken?: string,
+): boolean {
   if (req.headers['x-wukong-panel'] !== '1') {
     return false;
   }
@@ -63,6 +78,13 @@ function isAllowedPost(req: IncomingMessage, boundPort: number): boolean {
     origin !== `http://localhost:${boundPort}`
   ) {
     return false;
+  }
+  if (sidecarToken) {
+    const rawHeader = req.headers['x-sidecar-token'];
+    const actual = typeof rawHeader === 'string' ? rawHeader.trim() : '';
+    if (!actual || !tokensMatch(sidecarToken, actual)) {
+      return false;
+    }
   }
   return true;
 }
@@ -120,9 +142,12 @@ function isValidFindingStatus(value: unknown): value is FindingStatus {
 export async function startWebCompanion(
   options: WebCompanionOptions,
 ): Promise<WebCompanionHandle> {
-  const { store, appHtmlPath, port = 0 } = options;
+  const { store, appHtmlPath, port = 0, sidecarMode = false, sidecarToken } = options;
   const sseClients = new Set<ServerResponse>();
   let boundPort = port;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let diskPollTimer: ReturnType<typeof setInterval> | null = null;
+  let diskSyncInFlight = false;
 
   const safeWriteSse = (client: ServerResponse, chunk: string): void => {
     if (client.destroyed || client.writableEnded) {
@@ -150,12 +175,6 @@ export async function startWebCompanion(
   };
 
   const unsubscribe = store.subscribe(broadcastState);
-  const heartbeat = setInterval(() => {
-    for (const client of [...sseClients]) {
-      safeWriteSse(client, ': ping\n\n');
-    }
-  }, 25_000);
-  heartbeat.unref();
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -168,20 +187,29 @@ export async function startWebCompanion(
       const urlObj = new URL(req.url ?? '/', `http://127.0.0.1:${boundPort}`);
       const pathname = urlObj.pathname;
 
+      if (method === 'GET' && (pathname === '/health' || pathname === '/healthz')) {
+        sendJson(res, 200, { ok: true, mode: sidecarMode ? 'sidecar' : 'companion' });
+        return;
+      }
+
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
         const stat = await fs.stat(appHtmlPath);
         if (!stat.isFile() || stat.size === 0 || stat.size > MAX_APP_HTML_BYTES) {
           sendJson(res, 500, { error: 'Wukong Panel HTML bundle is missing or invalid' });
           return;
         }
-        const html = await fs.readFile(appHtmlPath, 'utf-8');
-        res.writeHead(200, {
+        const rawHtml = await fs.readFile(appHtmlPath, 'utf-8');
+        const html = rawHtml.replace(/<html\b/i, '<html data-wp-transport="http"');
+        const headers: Record<string, string> = {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
-          'Content-Security-Policy': COMPANION_CSP,
+          'Content-Security-Policy': sidecarMode ? SIDECAR_CSP : COMPANION_CSP,
           'X-Content-Type-Options': 'nosniff',
-          'X-Frame-Options': 'DENY',
-        });
+        };
+        if (!sidecarMode) {
+          headers['X-Frame-Options'] = 'DENY';
+        }
+        res.writeHead(200, headers);
         res.end(html);
         return;
       }
@@ -257,7 +285,7 @@ export async function startWebCompanion(
       }
 
       if (method === 'POST' && pathname === '/api/finding-status') {
-        if (!isAllowedPost(req, boundPort)) {
+        if (!isAllowedPost(req, boundPort, sidecarToken)) {
           sendJson(res, 403, { error: 'Missing or invalid CSRF header / origin' });
           return;
         }
@@ -280,7 +308,7 @@ export async function startWebCompanion(
       }
 
       if (method === 'POST' && pathname === '/api/demo') {
-        if (!isAllowedPost(req, boundPort)) {
+        if (!isAllowedPost(req, boundPort, sidecarToken)) {
           sendJson(res, 403, { error: 'Missing or invalid CSRF header / origin' });
           return;
         }
@@ -321,7 +349,6 @@ export async function startWebCompanion(
   await new Promise<void>((resolve, reject) => {
     const onError = (err: Error) => {
       unsubscribe();
-      clearInterval(heartbeat);
       reject(err);
     };
     server.once('error', onError);
@@ -330,6 +357,24 @@ export async function startWebCompanion(
       resolve();
     });
   });
+
+  heartbeat = setInterval(() => {
+    for (const client of [...sseClients]) {
+      safeWriteSse(client, ': ping\n\n');
+    }
+  }, 25_000);
+  heartbeat.unref();
+
+  if (sidecarMode) {
+    diskPollTimer = setInterval(() => {
+      if (diskSyncInFlight) return;
+      diskSyncInFlight = true;
+      void store.syncFromDiskIfChanged().finally(() => {
+        diskSyncInFlight = false;
+      });
+    }, 500);
+    diskPollTimer.unref();
+  }
 
   const addr = server.address() as AddressInfo | null;
   boundPort = addr?.port ?? port;
@@ -340,7 +385,8 @@ export async function startWebCompanion(
     port: boundPort,
     close: async () => {
       unsubscribe();
-      clearInterval(heartbeat);
+      if (heartbeat) clearInterval(heartbeat);
+      if (diskPollTimer) clearInterval(diskPollTimer);
       for (const client of [...sseClients]) {
         try {
           client.end();

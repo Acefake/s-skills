@@ -4,11 +4,11 @@
   "plugins": {
     "wukong": {
       "version": "1.0.42",
-      "contentSha256": "f105c1fff977cee2f6a6bcdfc7e893463a767a12624ab460ea63aeba57e4b58e"
+      "contentSha256": "ba58aa34a2a5a7afafbaa0865d70b19ebb91e8e4f0a32021ce134bb1e93fdd40"
     },
     "wukong-panel": {
       "version": "0.1.0",
-      "contentSha256": "169eb1604fc8e0eb44f036db5c15d0e5d035cbacd7367e6111eec0683d45b8d0"
+      "contentSha256": "4ea982d7b848f53159dd2ab94aefac1a9e31292c4480f2d6abe6d1aa876ede8e"
     }
   }
 }

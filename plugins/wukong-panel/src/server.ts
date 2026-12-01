@@ -47,6 +47,7 @@ interface CliOptions {
   appHtmlPath: string;
   enableWeb: boolean;
   webOnly: boolean;
+  sidecar: boolean;
   webPort: number;
 }
 
@@ -56,26 +57,44 @@ function parsePort(raw: string | undefined): number {
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : 0;
 }
 
+function resolveSidecarPluginDataDir(execDataDir: string | undefined): string | null {
+  const raw = execDataDir?.trim();
+  if (!raw) return null;
+  let cur = path.resolve(raw);
+  const trail: string[] = [];
+  for (;;) {
+    const base = path.basename(cur);
+    if (base === 'sidecar_data') {
+      const pluginName = trail[trail.length - 1];
+      if (!pluginName) return null;
+      return path.join(path.dirname(cur), 'plugin_data', pluginName);
+    }
+    const parent = path.dirname(cur);
+    if (parent === cur) return null;
+    trail.push(base);
+    cur = parent;
+  }
+}
+
 function parseCliOptions(argv: readonly string[]): CliOptions {
   const hereDir = path.dirname(fileURLToPath(import.meta.url));
-  let dataDir =
-    process.env.WUKONG_PANEL_DATA_DIR?.trim() ||
-    path.join(os.homedir(), '.wukong', 'panel-data');
+  let explicitDataDir: string | null = null;
   let appHtmlPath =
     process.env.WUKONG_PANEL_APP_HTML?.trim() ||
     path.join(hereDir, 'app.html');
   let enableWeb = /^(1|true|yes)$/i.test(process.env.WUKONG_PANEL_WEB?.trim() ?? '');
   let webOnly = false;
-  let webPort = parsePort(process.env.WUKONG_PANEL_WEB_PORT);
+  let sidecar = false;
+  let explicitWebPort: number | null = null;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg.startsWith('--data-dir=')) {
       const val = arg.slice('--data-dir='.length).trim();
-      if (val) dataDir = val;
+      if (val) explicitDataDir = val;
     } else if (arg === '--data-dir' && argv[i + 1]) {
       const val = argv[i + 1].trim();
-      if (val) dataDir = val;
+      if (val) explicitDataDir = val;
       i += 1;
     } else if (arg.startsWith('--app-html=')) {
       const val = arg.slice('--app-html='.length).trim();
@@ -89,21 +108,43 @@ function parseCliOptions(argv: readonly string[]): CliOptions {
     } else if (arg === '--web-only') {
       enableWeb = true;
       webOnly = true;
+    } else if (arg === '--sidecar') {
+      enableWeb = true;
+      webOnly = true;
+      sidecar = true;
     } else if (arg.startsWith('--web-port=')) {
       enableWeb = true;
-      webPort = parsePort(arg.slice('--web-port='.length));
+      explicitWebPort = parsePort(arg.slice('--web-port='.length));
     } else if (arg === '--web-port' && argv[i + 1]) {
       enableWeb = true;
-      webPort = parsePort(argv[i + 1]);
+      explicitWebPort = parsePort(argv[i + 1]);
       i += 1;
     }
   }
+
+  const dataDir =
+    explicitDataDir ||
+    process.env.WUKONG_PANEL_DATA_DIR?.trim() ||
+    (sidecar ? resolveSidecarPluginDataDir(process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR) : null) ||
+    path.join(os.homedir(), '.wukong', 'panel-data');
+
+  const webPort =
+    explicitWebPort !== null
+      ? explicitWebPort
+      : sidecar
+        ? parsePort(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) ||
+          parsePort(process.env.WUKONG_PANEL_WEB_PORT) ||
+          parsePort(process.env.PORT)
+        : parsePort(process.env.WUKONG_PANEL_WEB_PORT) ||
+          parsePort(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) ||
+          parsePort(process.env.PORT);
 
   return {
     dataDir: path.resolve(dataDir),
     appHtmlPath: path.resolve(appHtmlPath),
     enableWeb,
     webOnly,
+    sidecar,
     webPort,
   };
 }
@@ -168,14 +209,19 @@ function createPanelServer(options: CliOptions): PanelRuntime {
     if (!companionStarting) {
       const startWithFallback = async (): Promise<WebCompanionHandle> => {
         try {
+          const sidecarToken = options.sidecar
+            ? process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim() || undefined
+            : undefined;
           return await startWebCompanion({
             store,
             appHtmlPath: options.appHtmlPath,
             port: options.webPort,
+            sidecarMode: options.sidecar,
+            sidecarToken,
           });
         } catch (err) {
           const code = (err as NodeJS.ErrnoException)?.code;
-          if (code === 'EADDRINUSE' && options.webPort > 0) {
+          if (code === 'EADDRINUSE' && options.webPort > 0 && !options.sidecar) {
             console.error(
               `[wukong-panel] Port ${options.webPort} in use, falling back to an ephemeral loopback port.`,
             );
@@ -183,6 +229,7 @@ function createPanelServer(options: CliOptions): PanelRuntime {
               store,
               appHtmlPath: options.appHtmlPath,
               port: 0,
+              sidecarMode: false,
             });
           }
           throw err;

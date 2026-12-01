@@ -562,3 +562,195 @@ export function computeCloudFormationLayout(
     coordinator: { x: viewWidth / 2, y: coordinatorY },
   };
 }
+
+export interface ParsedStageEntry {
+  seq: number;
+  at: string;
+  stageId: StageId;
+  kind: TimelineEvent['kind'];
+  actorId?: string;
+  actor?: string;
+  actorRole?: AgentRole;
+  text: string;
+}
+
+export interface StageTimelineGroup {
+  stageId: StageId;
+  label: string;
+  status: StageStatus;
+  statusText: string;
+  latestAt?: string;
+  latestSeq: number;
+  primaryAgent?: {
+    id: string;
+    name: string;
+    role: AgentRole;
+    task?: string;
+  };
+  headline: string;
+  entries: ParsedStageEntry[];
+}
+
+function stageTimelineStatusText(stageId: StageId, status: StageStatus): string {
+  switch (status) {
+    case 'running':
+      return '进行中';
+    case 'done':
+      return stageId === 'verify' || stageId === 'review' ? '已通过' : '已完成';
+    case 'failed':
+      return '受阻';
+    case 'skipped':
+      return '已跳过';
+    default:
+      return '待推进';
+  }
+}
+
+/**
+ * Strip raw protocol prefixes (`[stage] status:`, `@agent [status]:`) from a timeline event.
+ */
+export function parseTimelineEvent(
+  event: TimelineEvent,
+  agentByKey: ReadonlyMap<string, AgentEntry>,
+): ParsedStageEntry {
+  const raw = event.message.trim();
+  const agentMatch = AGENT_EVENT_RE.exec(raw);
+  if (agentMatch) {
+    const key = agentMatch[1];
+    const matched = agentByKey.get(key);
+    return {
+      seq: event.seq,
+      at: event.at,
+      stageId: event.stageId,
+      kind: event.kind,
+      actorId: matched?.id ?? key,
+      actor: matched?.name ?? key,
+      actorRole: matched?.role ?? STAGE_TO_ROLE[event.stageId],
+      text: agentMatch[3].trim() || raw,
+    };
+  }
+
+  const stageMatch = STAGE_EVENT_RE.exec(raw);
+  if (stageMatch) {
+    return {
+      seq: event.seq,
+      at: event.at,
+      stageId: event.stageId,
+      kind: event.kind,
+      text: stageMatch[3].trim() || raw,
+    };
+  }
+
+  return {
+    seq: event.seq,
+    at: event.at,
+    stageId: event.stageId,
+    kind: event.kind,
+    text: raw,
+  };
+}
+
+/**
+ * Group visible timeline events by pipeline stage into a collapsible reverse-chronological
+ * stepper: active/failed stages surface first, followed by completed stages with de-duplicated details.
+ */
+export function buildStageTimelineGroups(
+  stages: readonly StageNode[],
+  agents: readonly AgentEntry[],
+  visibleEvents: readonly TimelineEvent[],
+): StageTimelineGroup[] {
+  const agentByKey = new Map<string, AgentEntry>();
+  for (const agent of agents) {
+    agentByKey.set(agent.id, agent);
+    if (!agentByKey.has(agent.name)) {
+      agentByKey.set(agent.name, agent);
+    }
+  }
+
+  const entriesByStage = new Map<StageId, ParsedStageEntry[]>();
+  for (const ev of visibleEvents) {
+    const parsed = parseTimelineEvent(ev, agentByKey);
+    const list = entriesByStage.get(ev.stageId) ?? [];
+    list.push(parsed);
+    entriesByStage.set(ev.stageId, list);
+  }
+
+  const groups: StageTimelineGroup[] = [];
+  for (const stage of stages) {
+    const rawEntries = entriesByStage.get(stage.id) ?? [];
+    if (stage.status === 'pending' && rawEntries.length === 0) {
+      continue;
+    }
+
+    // Deduplicate identical cleaned messages within the same stage, keeping newest timestamp
+    // while preserving actor attribution if an older duplicate came from an agent event.
+    const dedupedNewestFirst: ParsedStageEntry[] = [];
+    const keptByNorm = new Map<string, ParsedStageEntry>();
+    for (let i = rawEntries.length - 1; i >= 0; i -= 1) {
+      const entry = rawEntries[i];
+      const norm = entry.text.replace(/\s+/g, ' ').trim();
+      const existing = norm ? keptByNorm.get(norm) : undefined;
+      if (existing) {
+        if (!existing.actorId && entry.actorId) {
+          existing.actorId = entry.actorId;
+          existing.actor = entry.actor;
+          existing.actorRole = entry.actorRole;
+        }
+        continue;
+      }
+      const copy: ParsedStageEntry = { ...entry };
+      if (norm) keptByNorm.set(norm, copy);
+      dedupedNewestFirst.push(copy);
+    }
+
+    const latestEntry = dedupedNewestFirst[0];
+    const latestAgentEntry = dedupedNewestFirst.find((e) => e.actorId);
+    const matchedAgent = latestAgentEntry?.actorId
+      ? agentByKey.get(latestAgentEntry.actorId)
+      : undefined;
+
+    const primaryAgent = matchedAgent
+      ? {
+          id: matchedAgent.id,
+          name: matchedAgent.name,
+          role: matchedAgent.role,
+          task: matchedAgent.task,
+        }
+      : latestAgentEntry?.actorId
+        ? {
+            id: latestAgentEntry.actorId,
+            name: latestAgentEntry.actor ?? latestAgentEntry.actorId,
+            role: latestAgentEntry.actorRole ?? STAGE_TO_ROLE[stage.id],
+          }
+        : undefined;
+
+    const headline =
+      latestEntry?.text ||
+      stage.summary?.trim() ||
+      '等待流水线推进到此阶段';
+
+    groups.push({
+      stageId: stage.id,
+      label: stage.label.split(' ')[0],
+      status: stage.status,
+      statusText: stageTimelineStatusText(stage.id, stage.status),
+      latestAt: latestEntry?.at ?? stage.updatedAt,
+      latestSeq: latestEntry?.seq ?? 0,
+      primaryAgent,
+      headline,
+      entries: dedupedNewestFirst,
+    });
+  }
+
+  const stageRank = new Map<StageId, number>(STAGE_ORDER.map((id, idx) => [id, idx]));
+  const isActive = (s: StageStatus): boolean => s === 'running' || s === 'failed';
+
+  groups.sort((a, b) => {
+    const activeDiff = Number(isActive(b.status)) - Number(isActive(a.status));
+    if (activeDiff !== 0) return activeDiff;
+    if (b.latestSeq !== a.latestSeq) return b.latestSeq - a.latestSeq;
+    return (stageRank.get(b.stageId) ?? 0) - (stageRank.get(a.stageId) ?? 0);
+  });
+
+  return groups;
+}
