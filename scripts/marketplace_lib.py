@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGINS_DIR = ROOT / "plugins"
 LOCK_PATH = ROOT / "plugin-versions.lock.json"
 
-PLUGIN_ORDER = ("wukong",)
+PLUGIN_ORDER = ("wukong", "wukong-panel")
 
 # Docs that print the current plugin version. Each regex has one group: the
 # version. bump_plugin_version.py rewrites them; check_marketplace.py compares.
@@ -33,6 +33,7 @@ DOC_VERSION_REFS = {
 
 EXPECTED_SKILL_COUNTS = {
     "wukong": 38,
+    "wukong-panel": 1,
 }
 
 # Skills removed from the repo over past releases. Active skills must not name them.

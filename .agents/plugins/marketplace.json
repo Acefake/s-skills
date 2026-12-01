@@ -6,10 +6,23 @@
   "plugins": [
     {
       "name": "wukong",
-      "description": "wukong 的 34 个中文技能：做事原则、工作流程、界面设计、测试、代码规范、Word 文档，以及计划、调试、代码审查等开发流程。",
+      "description": "wukong 的 38 个中文技能：做事原则、工作流程、界面设计、测试、代码规范、Word 文档，以及计划、调试、代码审查等开发流程。",
       "source": {
         "source": "local",
         "path": "./plugins/wukong"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "wukong-panel",
+      "description": "Wukong 可视化伴侣面板（支持 Antigravity 原生侧边栏与 Codex 本地浏览器伴侣）：16-bit 像素 7 角色筋斗云协同动画、前后对比截图与 P0/P1/P2 评审清单。",
+      "source": {
+        "source": "local",
+        "path": "./plugins/wukong-panel"
       },
       "policy": {
         "installation": "AVAILABLE",

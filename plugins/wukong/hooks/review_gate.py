@@ -266,6 +266,8 @@ def decide(data):
 
 def main():
     try:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
         data = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace") or "{}")
         reason = decide(data) if isinstance(data, dict) else None
         if reason:

@@ -92,3 +92,7 @@
 ## deslop：注释审查子代理
 
 用话派一个子智能体，点名内置 `explorer`。提示词只写：先读 `skills/deslop/references/comment-sicko.md`，再审这个范围。文档写明这不会变成单独的只读沙箱。
+
+## 可选联动：Wukong Panel 本地浏览器伴侣
+
+Codex CLI / Desktop / IDE 可通过同仓库伴侣插件 `plugins/wukong-panel` 挂载本地 stdio MCP + `127.0.0.1` 浏览器伴侣（运行 `powershell -NoProfile -File plugins/wukong-panel/scripts/setup_codex.ps1` 或在 `~/.codex/config.toml` 配 `[mcp_servers.wukong_panel]` 并加 `--web`）。当前会话检测到 `wukong_panel_*` 工具时，可同步阶段、7 角色分身、截图与评审项，并调用 `wukong_panel_open({ openBrowser: true })` 返回或打开本地浏览器地址；未配置时静默忽略。
