@@ -207,7 +207,6 @@ export class PanelStore {
   readonly statePath: string;
 
   private state: PipelineState | null = null;
-  private lastDiskStatKey: string | null = null;
   private writeCounter = 0;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<(state: PipelineState) => void>();
@@ -241,15 +240,6 @@ export class PanelStore {
       () => undefined,
     );
     return run;
-  }
-
-  private async getDiskStatKey(): Promise<string | null> {
-    try {
-      const st = await fs.stat(this.statePath);
-      return `${st.mtimeMs}:${st.size}:${st.ino}`;
-    } catch {
-      return null;
-    }
   }
 
   private async tryReadStateFromDisk(): Promise<
@@ -312,38 +302,11 @@ export class PanelStore {
     }
   }
 
-  private async syncFromDiskLocked(notifyOnChange: boolean): Promise<boolean> {
-    const statKey = await this.getDiskStatKey();
-    if (!statKey) return false;
-    if (this.state && this.lastDiskStatKey === statKey) return false;
-
-    const read = await this.tryReadStateFromDisk();
-    if (!read.ok) {
-      // Preserve in-memory state and do NOT poison lastDiskStatKey on transient read/parse errors.
-      return false;
-    }
-
-    const prevVersion = this.state?.version;
-    const prevRunId = this.state?.runId;
-    this.state = read.state;
-    this.lastDiskStatKey = statKey;
-    const changed = prevVersion !== read.state.version || prevRunId !== read.state.runId;
-    if (changed && notifyOnChange) {
-      this.notifyListeners(read.state);
-    }
-    return changed;
-  }
-
   private async ensureLoaded(): Promise<PipelineState> {
-    if (this.state) {
-      await this.syncFromDiskLocked(false);
-      return this.state;
-    }
-    const statKey = await this.getDiskStatKey();
+    if (this.state) return this.state;
     const read = await this.tryReadStateFromDisk();
     if (read.ok) {
       this.state = read.state;
-      this.lastDiskStatKey = statKey;
       return this.state;
     }
     if (!read.enoent) {
@@ -367,7 +330,6 @@ export class PanelStore {
         try {
           await fs.rename(tmpPath, this.statePath);
           this.state = nextState;
-          this.lastDiskStatKey = await this.getDiskStatKey();
           this.notifyListeners(nextState);
           return nextState;
         } catch (err) {
@@ -392,14 +354,6 @@ export class PanelStore {
       const state = await this.ensureLoaded();
       return structuredClone(state);
     });
-  }
-
-  /**
-   * Poll disk stat (mtime + size + ino) to pick up state.json writes made by another process
-   * (e.g. stdio MCP server updating state while the Antigravity sidecar serves SSE).
-   */
-  async syncFromDiskIfChanged(): Promise<boolean> {
-    return this.enqueue(() => this.syncFromDiskLocked(true));
   }
 
   async getStateIfChanged(

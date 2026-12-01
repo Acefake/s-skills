@@ -14,18 +14,16 @@ disable-model-invocation: true
 
 ## 宿主打开方式
 
-- **Antigravity**：
-  - 调用 `wukong_panel_open({})` 打开右侧常驻 `aux_pane` / `global` MCP App 侧边栏。
-  - 若已启用内置 Sidecar（`sidecars/panel/sidecar.json`，ID `wukong-panel/panel`），还可在对话中直接输出可点击胶囊链接 `[Wukong Panel](sidecar://wukong-panel/panel/)`，实现与 Swarm UI 相同的一键开关侧边栏入口。
+- **Antigravity**：直接调用 `wukong_panel_open({})` 打开右侧常驻 `aux_pane` / `global` MCP App 侧边栏。
 - **Codex（CLI / IDE / Desktop）**：
   - 安装配置：在仓库根目录运行 `powershell -NoProfile -File plugins/wukong-panel/scripts/setup_codex.ps1`（或在 `~/.codex/config.toml` 配置 `[mcp_servers.wukong_panel]` 并传入 `--web` 参数）。
-  - 打开面板：调用 `wukong_panel_open({ openBrowser: true })` 按需启动回环地址 `http://127.0.0.1:<端口>/` 伴侣页并自动打开浏览器；Codex 无 Antigravity 专有 `sidecar://` 协议，在回复中直接输出可点击 Markdown 链接 `[打开 Wukong Panel](http://127.0.0.1:<端口>/)` 即可一键打开。
+  - 打开面板：调用 `wukong_panel_open({ openBrowser: true })` 按需启动回环地址 `http://127.0.0.1:<端口>/` 伴侣页并自动打开浏览器；可在回复中直接输出可点击 Markdown 链接 `[打开 Wukong Panel](http://127.0.0.1:<端口>/)`。
   - 离线单独查看：`node plugins/wukong-panel/dist/server.mjs --data-dir="$HOME/.codex/wukong-panel-data" --web-only`。
 - **Claude Code**：安装 `wukong-panel` 插件后通过根 `.mcp.json` 自动挂载本地 stdio MCP + `--web` 浏览器伴侣，调用 `wukong_panel_open({ openBrowser: true })` 查看面板。
 
 ## 标准同步顺序
 
-1. **开工自动打开面板 + 一键入口胶囊**：进入第 2 档及以上任务或并行分身时，先调 `wukong_panel_stage`（设 `resetBeforeUpdate: true` 写入标题、档位与首个运行阶段），再立刻调用 `wukong_panel_open`（Antigravity 传 `{}` 自动触发右侧 `aux_pane` 弹出；Codex / Claude Code 传 `{ openBrowser: true }` 自动打开浏览器伴侣），并在首条进度回复附一键入口（Antigravity 在 Sidecar 已启用时输出 `[Wukong Panel](sidecar://wukong-panel/panel/)`，否则提示右上角 `+ → Wukong Panel`；Codex 输出 `[打开 Wukong Panel](http://127.0.0.1:<端口>/)`）。
+1. **开工自动打开面板 + 入口提示**：进入第 2 档及以上任务或并行分身时，先调 `wukong_panel_stage`（设 `resetBeforeUpdate: true` 写入标题、档位与首个运行阶段），再立刻调用 `wukong_panel_open`（Antigravity 传 `{}` 自动触发右侧 `aux_pane` 弹出；Codex / Claude Code 传 `{ openBrowser: true }` 自动打开浏览器伴侣），并在首条进度回复附简短入口提示（Antigravity 提示右上角 `+ → Wukong Panel`；Codex 输出 `[打开 Wukong Panel](http://127.0.0.1:<端口>/)`）。
 2. **推进流水线阶段**：在 `spec`、`plan`、`implement`、`verify`、`review`、`deliver` 切换时调用 `wukong_panel_stage`，写明 `status`（`pending` / `running` / `done` / `failed` / `skipped`）与简短 `summary`。
 3. **同步并行子代理（7 角色像素分身云阵）**：派发或回收子代理 / 群体工作者时调用 `wukong_panel_agent`：
    - 传 `id`（如 `code-scout`、`plan-architect`、`core-author`、`docs-sync`、`e2e-tester`、`pro-verifier`）、`role`（`research` / `planner` / `author` / `docs` / `tester` / `verifier` / `coordinator`）、`group`（工作云岛分组名，如 `探索与规划`、`实现与文档`、`测试与评审`）、`status`（`working` / `waiting` / `done` / `blocked`）、`task` 与 `message`；

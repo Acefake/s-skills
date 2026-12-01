@@ -80,19 +80,9 @@ let lastLightboxShotId: string | null = null;
 const limiter = new ConcurrencyLimiter(MAX_IN_FLIGHT);
 const isBrowserCompanion =
   window.parent === window || document.documentElement.dataset.wpTransport === 'http';
-const sidecarUiToken =
-  new URLSearchParams(window.location.search).get('token')?.trim() || null;
 let pollInFlight = false;
 let lastKnownVersion: number | undefined;
 let companionEventSource: EventSource | null = null;
-
-function companionPostHeaders(): Record<string, string> {
-  return {
-    'Content-Type': 'application/json',
-    'X-Wukong-Panel': '1',
-    ...(sidecarUiToken ? { 'X-Sidecar-Token': sidecarUiToken } : {}),
-  };
-}
 
 async function callBrowserCompanionApi<T>(
   name: string,
@@ -122,7 +112,7 @@ async function callBrowserCompanionApi<T>(
   if (name === 'panel_set_finding_status') {
     const res = await fetch('/api/finding-status', {
       method: 'POST',
-      headers: companionPostHeaders(),
+      headers: { 'Content-Type': 'application/json', 'X-Wukong-Panel': '1' },
       body: JSON.stringify({ id: args.id, status: args.status }),
     });
     const data = (await res.json()) as Record<string, unknown>;
@@ -132,7 +122,7 @@ async function callBrowserCompanionApi<T>(
   if (name === 'panel_demo_action') {
     const res = await fetch('/api/demo', {
       method: 'POST',
-      headers: companionPostHeaders(),
+      headers: { 'Content-Type': 'application/json', 'X-Wukong-Panel': '1' },
       body: JSON.stringify({ action: args.action }),
     });
     const data = (await res.json()) as Record<string, unknown>;
@@ -1431,18 +1421,6 @@ async function bootstrapBrowserCompanion(): Promise<void> {
   };
   syncTheme();
   mq?.addEventListener?.('change', syncTheme);
-
-  window.addEventListener('message', (event) => {
-    const data = event.data as { type?: unknown; theme?: unknown } | null;
-    if (
-      data &&
-      typeof data === 'object' &&
-      data.type === 'theme-change' &&
-      (data.theme === 'light' || data.theme === 'dark')
-    ) {
-      applyThemeAndVars(data.theme);
-    }
-  });
 
   await pollStateOnce();
 

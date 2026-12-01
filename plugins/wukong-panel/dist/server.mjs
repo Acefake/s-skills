@@ -28979,7 +28979,6 @@ var PanelStore = class {
   dataDir;
   statePath;
   state = null;
-  lastDiskStatKey = null;
   writeCounter = 0;
   queue = Promise.resolve();
   listeners = /* @__PURE__ */ new Set();
@@ -29008,14 +29007,6 @@ var PanelStore = class {
       () => void 0
     );
     return run;
-  }
-  async getDiskStatKey() {
-    try {
-      const st = await fs.stat(this.statePath);
-      return `${st.mtimeMs}:${st.size}:${st.ino}`;
-    } catch {
-      return null;
-    }
   }
   async tryReadStateFromDisk() {
     try {
@@ -29063,34 +29054,11 @@ var PanelStore = class {
       return { ok: false, enoent: code === "ENOENT", error: error40 };
     }
   }
-  async syncFromDiskLocked(notifyOnChange) {
-    const statKey = await this.getDiskStatKey();
-    if (!statKey) return false;
-    if (this.state && this.lastDiskStatKey === statKey) return false;
-    const read = await this.tryReadStateFromDisk();
-    if (!read.ok) {
-      return false;
-    }
-    const prevVersion = this.state?.version;
-    const prevRunId = this.state?.runId;
-    this.state = read.state;
-    this.lastDiskStatKey = statKey;
-    const changed = prevVersion !== read.state.version || prevRunId !== read.state.runId;
-    if (changed && notifyOnChange) {
-      this.notifyListeners(read.state);
-    }
-    return changed;
-  }
   async ensureLoaded() {
-    if (this.state) {
-      await this.syncFromDiskLocked(false);
-      return this.state;
-    }
-    const statKey = await this.getDiskStatKey();
+    if (this.state) return this.state;
     const read = await this.tryReadStateFromDisk();
     if (read.ok) {
       this.state = read.state;
-      this.lastDiskStatKey = statKey;
       return this.state;
     }
     if (!read.enoent) {
@@ -29113,7 +29081,6 @@ var PanelStore = class {
         try {
           await fs.rename(tmpPath, this.statePath);
           this.state = nextState;
-          this.lastDiskStatKey = await this.getDiskStatKey();
           this.notifyListeners(nextState);
           return nextState;
         } catch (err) {
@@ -29137,13 +29104,6 @@ var PanelStore = class {
       const state = await this.ensureLoaded();
       return structuredClone(state);
     });
-  }
-  /**
-   * Poll disk stat (mtime + size + ino) to pick up state.json writes made by another process
-   * (e.g. stdio MCP server updating state while the Antigravity sidecar serves SSE).
-   */
-  async syncFromDiskIfChanged() {
-    return this.enqueue(() => this.syncFromDiskLocked(true));
   }
   async getStateIfChanged(sinceVersion) {
     return this.enqueue(async () => {
@@ -29409,14 +29369,12 @@ var PanelStore = class {
 
 // src/web-companion.ts
 import { spawn } from "node:child_process";
-import { timingSafeEqual } from "node:crypto";
 import { promises as fs2 } from "node:fs";
 import http from "node:http";
 var MAX_APP_HTML_BYTES = 10 * 1024 * 1024;
 var MAX_POST_BODY_BYTES = 64 * 1024;
 var MAX_SSE_CLIENTS = 16;
 var COMPANION_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
-var SIDECAR_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 function sendJson(res, status, body, extraHeaders, onFinished) {
   if (res.headersSent || res.destroyed || res.writableEnded) {
     onFinished?.();
@@ -29437,25 +29395,13 @@ function isAllowedHost(req, boundPort) {
   if (!host) return false;
   return host === `127.0.0.1:${boundPort}` || host === `localhost:${boundPort}`;
 }
-function tokensMatch(expected, actual) {
-  const a = Buffer.from(expected, "utf-8");
-  const b = Buffer.from(actual, "utf-8");
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-function isAllowedPost(req, boundPort, sidecarToken) {
+function isAllowedPost(req, boundPort) {
   if (req.headers["x-wukong-panel"] !== "1") {
     return false;
   }
   const origin = req.headers.origin?.trim().toLowerCase();
   if (origin && origin !== `http://127.0.0.1:${boundPort}` && origin !== `http://localhost:${boundPort}`) {
     return false;
-  }
-  if (sidecarToken) {
-    const rawHeader = req.headers["x-sidecar-token"];
-    const actual = typeof rawHeader === "string" ? rawHeader.trim() : "";
-    if (!actual || !tokensMatch(sidecarToken, actual)) {
-      return false;
-    }
   }
   return true;
 }
@@ -29501,12 +29447,10 @@ function isValidFindingStatus(value) {
   return value === "open" || value === "fixed" || value === "wontfix";
 }
 async function startWebCompanion(options) {
-  const { store, appHtmlPath, port = 0, sidecarMode = false, sidecarToken } = options;
+  const { store, appHtmlPath, port = 0 } = options;
   const sseClients = /* @__PURE__ */ new Set();
   let boundPort = port;
   let heartbeat = null;
-  let diskPollTimer = null;
-  let diskSyncInFlight = false;
   const safeWriteSse = (client, chunk) => {
     if (client.destroyed || client.writableEnded) {
       sseClients.delete(client);
@@ -29543,10 +29487,6 @@ data: ${data}
       const method = (req.method ?? "GET").toUpperCase();
       const urlObj = new URL(req.url ?? "/", `http://127.0.0.1:${boundPort}`);
       const pathname = urlObj.pathname;
-      if (method === "GET" && (pathname === "/health" || pathname === "/healthz")) {
-        sendJson(res, 200, { ok: true, mode: sidecarMode ? "sidecar" : "companion" });
-        return;
-      }
       if (method === "GET" && (pathname === "/" || pathname === "/index.html")) {
         const stat = await fs2.stat(appHtmlPath);
         if (!stat.isFile() || stat.size === 0 || stat.size > MAX_APP_HTML_BYTES) {
@@ -29555,16 +29495,13 @@ data: ${data}
         }
         const rawHtml = await fs2.readFile(appHtmlPath, "utf-8");
         const html = rawHtml.replace(/<html\b/i, '<html data-wp-transport="http"');
-        const headers = {
+        res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
-          "Content-Security-Policy": sidecarMode ? SIDECAR_CSP : COMPANION_CSP,
-          "X-Content-Type-Options": "nosniff"
-        };
-        if (!sidecarMode) {
-          headers["X-Frame-Options"] = "DENY";
-        }
-        res.writeHead(200, headers);
+          "Content-Security-Policy": COMPANION_CSP,
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY"
+        });
         res.end(html);
         return;
       }
@@ -29633,7 +29570,7 @@ data: ${JSON.stringify({
         return;
       }
       if (method === "POST" && pathname === "/api/finding-status") {
-        if (!isAllowedPost(req, boundPort, sidecarToken)) {
+        if (!isAllowedPost(req, boundPort)) {
           sendJson(res, 403, { error: "Missing or invalid CSRF header / origin" });
           return;
         }
@@ -29655,7 +29592,7 @@ data: ${JSON.stringify({
         return;
       }
       if (method === "POST" && pathname === "/api/demo") {
-        if (!isAllowedPost(req, boundPort, sidecarToken)) {
+        if (!isAllowedPost(req, boundPort)) {
           sendJson(res, 403, { error: "Missing or invalid CSRF header / origin" });
           return;
         }
@@ -29708,16 +29645,6 @@ data: ${JSON.stringify({
     }
   }, 25e3);
   heartbeat.unref();
-  if (sidecarMode) {
-    diskPollTimer = setInterval(() => {
-      if (diskSyncInFlight) return;
-      diskSyncInFlight = true;
-      void store.syncFromDiskIfChanged().finally(() => {
-        diskSyncInFlight = false;
-      });
-    }, 500);
-    diskPollTimer.unref();
-  }
   const addr = server.address();
   boundPort = addr?.port ?? port;
   const url2 = `http://127.0.0.1:${boundPort}/`;
@@ -29727,7 +29654,6 @@ data: ${JSON.stringify({
     close: async () => {
       unsubscribe();
       if (heartbeat) clearInterval(heartbeat);
-      if (diskPollTimer) clearInterval(diskPollTimer);
       for (const client of [...sseClients]) {
         try {
           client.end();
@@ -29789,40 +29715,21 @@ function parsePort(raw) {
   const parsed = Number.parseInt(raw.trim(), 10);
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : 0;
 }
-function resolveSidecarPluginDataDir(execDataDir) {
-  const raw = execDataDir?.trim();
-  if (!raw) return null;
-  let cur = path2.resolve(raw);
-  const trail = [];
-  for (; ; ) {
-    const base = path2.basename(cur);
-    if (base === "sidecar_data") {
-      const pluginName = trail[trail.length - 1];
-      if (!pluginName) return null;
-      return path2.join(path2.dirname(cur), "plugin_data", pluginName);
-    }
-    const parent = path2.dirname(cur);
-    if (parent === cur) return null;
-    trail.push(base);
-    cur = parent;
-  }
-}
 function parseCliOptions(argv) {
   const hereDir = path2.dirname(fileURLToPath(import.meta.url));
-  let explicitDataDir = null;
+  let dataDir = process.env.WUKONG_PANEL_DATA_DIR?.trim() || path2.join(os.homedir(), ".wukong", "panel-data");
   let appHtmlPath = process.env.WUKONG_PANEL_APP_HTML?.trim() || path2.join(hereDir, "app.html");
   let enableWeb = /^(1|true|yes)$/i.test(process.env.WUKONG_PANEL_WEB?.trim() ?? "");
   let webOnly = false;
-  let sidecar = false;
-  let explicitWebPort = null;
+  let webPort = parsePort(process.env.WUKONG_PANEL_WEB_PORT);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg.startsWith("--data-dir=")) {
       const val = arg.slice("--data-dir=".length).trim();
-      if (val) explicitDataDir = val;
+      if (val) dataDir = val;
     } else if (arg === "--data-dir" && argv[i + 1]) {
       const val = argv[i + 1].trim();
-      if (val) explicitDataDir = val;
+      if (val) dataDir = val;
       i += 1;
     } else if (arg.startsWith("--app-html=")) {
       const val = arg.slice("--app-html=".length).trim();
@@ -29836,27 +29743,20 @@ function parseCliOptions(argv) {
     } else if (arg === "--web-only") {
       enableWeb = true;
       webOnly = true;
-    } else if (arg === "--sidecar") {
-      enableWeb = true;
-      webOnly = true;
-      sidecar = true;
     } else if (arg.startsWith("--web-port=")) {
       enableWeb = true;
-      explicitWebPort = parsePort(arg.slice("--web-port=".length));
+      webPort = parsePort(arg.slice("--web-port=".length));
     } else if (arg === "--web-port" && argv[i + 1]) {
       enableWeb = true;
-      explicitWebPort = parsePort(argv[i + 1]);
+      webPort = parsePort(argv[i + 1]);
       i += 1;
     }
   }
-  const dataDir = explicitDataDir || process.env.WUKONG_PANEL_DATA_DIR?.trim() || (sidecar ? resolveSidecarPluginDataDir(process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR) : null) || path2.join(os.homedir(), ".wukong", "panel-data");
-  const webPort = explicitWebPort !== null ? explicitWebPort : sidecar ? parsePort(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) || parsePort(process.env.WUKONG_PANEL_WEB_PORT) || parsePort(process.env.PORT) : parsePort(process.env.WUKONG_PANEL_WEB_PORT) || parsePort(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) || parsePort(process.env.PORT);
   return {
     dataDir: path2.resolve(dataDir),
     appHtmlPath: path2.resolve(appHtmlPath),
     enableWeb,
     webOnly,
-    sidecar,
     webPort
   };
 }
@@ -29907,25 +29807,21 @@ function createPanelServer(options) {
     if (!companionStarting) {
       const startWithFallback = async () => {
         try {
-          const sidecarToken = options.sidecar ? process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim() || void 0 : void 0;
           return await startWebCompanion({
             store,
             appHtmlPath: options.appHtmlPath,
-            port: options.webPort,
-            sidecarMode: options.sidecar,
-            sidecarToken
+            port: options.webPort
           });
         } catch (err) {
           const code = err?.code;
-          if (code === "EADDRINUSE" && options.webPort > 0 && !options.sidecar) {
+          if (code === "EADDRINUSE" && options.webPort > 0) {
             console.error(
               `[wukong-panel] Port ${options.webPort} in use, falling back to an ephemeral loopback port.`
             );
             return startWebCompanion({
               store,
               appHtmlPath: options.appHtmlPath,
-              port: 0,
-              sidecarMode: false
+              port: 0
             });
           }
           throw err;
