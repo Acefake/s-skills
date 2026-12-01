@@ -36,6 +36,7 @@ T3 Code 中加读 [T3 编排参考](../wukong-router/references/t3-code-tools.md
 - 分支终审使用相对目标分支的 merge-base，覆盖全部任务提交。
 - 同时读取暂存、未暂存修改和相关未跟踪文件的实际内容，纳入评审材料。基线时已有的无关修改单独标明并保留。
 - 交接时列明基线、HEAD、工作区修改与新文件；提交范围的 diff 不能替代完整任务差异。
+- 项目存在 `docs/project/debug-protocol.json` 且含预检规则时，派发评审前先跑一次 [protocol.py](../debug/scripts/protocol.py) 的 `validate` 子命令（默认只读运行，不改写工作区；仅需更新拦截统计时加 `--record-stats`，外部不可信仓库加 `--no-exec` 跳过命令型检查），核对输出中的空匹配 `warnings` 并将预检结果附进评审材料；`block` 级违规先修再审。
 
 ```bash
 # 分支终审示例，目标分支以实际任务为准

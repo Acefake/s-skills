@@ -17,6 +17,7 @@ description: "「修 bug」「报错了」「测试失败」「结果不对」�
 3. **查近期变化。** 对照 diff、提交、新依赖、配置与环境差异。
 4. **观察组件边界。** 跨组件问题在每个边界记录输入、输出、配置传播和状态；运行一次，定位第一个出现偏差的边界。具体示例见[多层系统取证](references/multi-layer-evidence.md)。
 5. **反向追踪数据。** 从坏值的出现位置追到调用方和最初来源，在产生错误的地方修。详细方法见[root-cause-tracing.md](root-cause-tracing.md)。
+6. **查活调试协议。** 项目存在 `docs/project/debug-protocol.md` 或 `debug-protocol.json` 时，先查已有条目或用 `scripts/protocol.py match` 按错误码和报错指纹匹配历史根因。
 
 ## 阶段 2：模式分析
 
@@ -38,6 +39,7 @@ description: "「修 bug」「报错了」「测试失败」「结果不对」�
 3. **验证。** 运行回归检查，确认用户可观察的问题消失；其他检查按[wukong-router验证分档](../wukong-router/SKILL.md)，所在模块先验，全量留到需要时。
 4. **失败后返回调查。** 记录尝试次数。少于三次，回到阶段 1；三次或更多时停止，不做第四次猜测性修复。
 5. **连续失败时质疑架构。** 检查是否每次修复都暴露新的共享状态或耦合、需要大范围重构、或在别处产生症状。和用户讨论根本假设及是否需要架构调整，再继续修复。同一前提下的修复失败两次，就先写下这个前提并直接验证，见 [attack-the-premise](references/principles/attack-the-premise.md)。
+6. **沉淀非一次性根因。** 修复验证通过且同类问题可能再犯时，用 `scripts/protocol.py record` 把 `(stage, errorCode, messagePattern, rootCause, verifiedFix)` 写入 `docs/project/debug-protocol.json`（可用 `--dir` 对齐项目记录目录）并自动刷新 `debug-protocol.md`。
 
 ## 何时退回调查
 
@@ -55,6 +57,7 @@ description: "「修 bug」「报错了」「测试失败」「结果不对」�
 - [defense-in-depth.md](defense-in-depth.md)：找到根因后在合适层次校验。
 - [condition-based-waiting.md](condition-based-waiting.md)：用条件等待替代任意超时。
 - [prove-it-works](../code-style/references/principles/prove-it-works.md)：用真实结果证明修复。
+- [scripts/protocol.py](scripts/protocol.py)：项目级活调试协议脚本（`init`/`record`/`match`/`candidates`/`promote`/`validate`/`remove-rule`/`remove-entry`/`set-action`/`status`），高频条目交由 `reflect` 提议升格为事前预检。
 
 ## 原则
 

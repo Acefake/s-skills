@@ -10,8 +10,10 @@
 | 主题 | 权威位置 |
 | --- | --- |
 | 架构 | [architecture.md](architecture.md) |
+| 底座能力与扩展点 | [capabilities.md](capabilities.md)（按需） |
 | 规范 | [conventions.md](conventions.md) |
 | 决策 | [decisions/](decisions/) |
+| 活调试协议 | [debug-protocol.md](debug-protocol.md)（按需，自动生成） |
 
 更新规则：改动代码后按 diff 判断是否影响这里；只写现状，不写更新日志。
 ```
@@ -48,6 +50,21 @@
 | 规则 | 依据 |
 | --- | --- |
 | 例：测试与源码放同一目录，命名为 `*.test.ts` | `src/api/users.test.ts` |
+```
+
+## capabilities.md（按需，限 150 行）
+
+```markdown
+# 代码底座能力与扩展点
+
+只列规划期需要知道的「底座能做什么、怎么扩展、什么不能绕过」，不抄实现细节。
+
+## 可复用能力与扩展点
+| 能力 / 扩展点 | 位置 | 适用场景 | 接入方式（基类/钩子/注册表） |
+| --- | --- | --- | --- |
+
+## 禁止绕过的约束
+- 例：新增路由必须同时在 `src/routes.ts` 注册，不直接拼路径跳转。
 ```
 
 ## decisions/NNNN-标题.md

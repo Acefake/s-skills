@@ -52,6 +52,8 @@ disable-model-invocation: true
 
 如果某个 Accepted 条目用一条 lint 规则、一个脚本、一个元数据标记或一个运行时检查来强制执行会更可靠，就把它移到 Backlog。见 [encode-lessons-in-structure](../code-style/references/principles/encode-lessons-in-structure.md) 原则。
 
+若当前项目存在 `docs/project/debug-protocol.json`，顺手运行 [protocol.py](../debug/scripts/protocol.py) 的 `candidates` 子命令检查累计 ≥3 次且尚未晋升的故障组，一并列入第 5 步待批准清单；经用户确认后用 `promote --file <rule.json>` 升格为项目事前预检规则（默认 `action: "flag"`）。也可运行 `status` 找出长期 0 拦截的陈旧规则，经用户确认后用 `remove-rule --id <rule-id>` 删减，或用 `set-action --id <rule-id> --action <flag|block>` 调整 `flag`/`block` 动作。
+
 ## 5. 应用
 
 把综合者完整的 Accepted / Rejected / Backlog 输出展示出来，在应用任何 Accepted 修改之前，等待用户明确批准。用户挑选其中一部分，也可能改变落实的去向。对 skill 的修改会影响组织里以后的每一个智能体。不要自动应用。
