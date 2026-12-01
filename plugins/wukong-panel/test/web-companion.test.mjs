@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -242,3 +244,67 @@ test('stdio MCP server with --web exposes live browser companion URL via wukong_
     await transport.close();
   }
 });
+
+test('stdio MCP server falls back to an ephemeral port when --web-port hits EADDRINUSE', async () => {
+  const blocker = net.createServer();
+  await new Promise((resolve, reject) => {
+    blocker.once('error', reject);
+    blocker.listen(0, '127.0.0.1', () => resolve());
+  });
+  const occupiedPort = blocker.address().port;
+
+  const dataDir = path.join(tmpRoot, 'mcp-web-eaddrinuse');
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [serverScript, `--data-dir=${dataDir}`, `--web-port=${occupiedPort}`],
+    stderr: 'pipe',
+  });
+  const client = new Client({ name: 'eaddrinuse-client', version: '0.1.0' });
+  try {
+    await client.connect(transport);
+    const openRes = await client.callTool({ name: 'wukong_panel_open', arguments: {} });
+    assert.equal(openRes.isError, undefined);
+    const webUrl = openRes.structuredContent.webUrl;
+    assert.match(webUrl, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+    const fallbackPort = Number(new URL(webUrl).port);
+    assert.notEqual(fallbackPort, occupiedPort);
+
+    const stateRes = await fetch(`${webUrl}api/state`);
+    assert.equal(stateRes.status, 200);
+  } finally {
+    await client.close();
+    await transport.close();
+    await new Promise((resolve) => blocker.close(() => resolve()));
+  }
+});
+
+test(
+  'setup_codex.ps1 is idempotent on empty config.toml and paths containing $',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const codexHome = path.join(tmpRoot, 'codex-$1-home');
+    await fs.mkdir(codexHome, { recursive: true });
+    const configPath = path.join(codexHome, 'config.toml');
+    await fs.writeFile(configPath, '', 'utf-8');
+
+    const setupScript = path.join(rootDir, 'scripts', 'setup_codex.ps1');
+    execFileSync(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', setupScript, '-CodexHome', codexHome],
+      { stdio: 'pipe' },
+    );
+    const first = await fs.readFile(configPath, 'utf-8');
+    assert.ok(first.includes('[mcp_servers.wukong_panel]'));
+    assert.ok(first.includes('$1'));
+
+    // Re-running must be idempotent and never corrupt $1 backreferences
+    execFileSync(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', setupScript, '-CodexHome', codexHome],
+      { stdio: 'pipe' },
+    );
+    const second = await fs.readFile(configPath, 'utf-8');
+    assert.equal(second, first);
+    assert.equal((second.match(/\[mcp_servers\.wukong_panel\]/g) ?? []).length, 1);
+  },
+);

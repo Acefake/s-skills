@@ -6,13 +6,14 @@ $ErrorActionPreference = 'Stop'
 
 $pluginSource = Split-Path $PSScriptRoot -Parent
 $manifest = Join-Path $pluginSource 'plugin.json'
+$mcpJson = Join-Path $pluginSource 'mcp.json'
 $mcpConfig = Join-Path $pluginSource 'mcp_config.json'
 $iconAsset = Join-Path $pluginSource 'assets\wukong-icon.png'
 $serverBundle = Join-Path $pluginSource 'dist\server.mjs'
 $appBundle = Join-Path $pluginSource 'dist\app.html'
 $skillFile = Join-Path $pluginSource 'skills\wukong-panel\SKILL.md'
 
-foreach ($req in @($manifest, $mcpConfig, $iconAsset, $serverBundle, $appBundle, $skillFile)) {
+foreach ($req in @($manifest, $mcpJson, $mcpConfig, $iconAsset, $serverBundle, $appBundle, $skillFile)) {
     if (-not (Test-Path -LiteralPath $req)) {
         throw "Missing required plugin artifact: $req. Run 'npm run build' first."
     }
@@ -46,6 +47,7 @@ New-Item -ItemType Directory -Path (Join-Path $target 'dist') -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $target 'skills\wukong-panel') -Force | Out-Null
 
 Copy-Item -LiteralPath $manifest -Destination (Join-Path $target 'plugin.json') -Force
+Copy-Item -LiteralPath $mcpJson -Destination (Join-Path $target 'mcp.json') -Force
 Copy-Item -LiteralPath $mcpConfig -Destination (Join-Path $target 'mcp_config.json') -Force
 Copy-Item -LiteralPath $iconAsset -Destination (Join-Path $target 'assets\wukong-icon.png') -Force
 Copy-Item -LiteralPath $serverBundle -Destination (Join-Path $target 'dist\server.mjs') -Force

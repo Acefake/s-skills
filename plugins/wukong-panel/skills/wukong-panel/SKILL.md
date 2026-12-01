@@ -23,7 +23,7 @@ disable-model-invocation: true
 
 ## 标准同步顺序
 
-1. **打开 / 初始化面板**：调用 `wukong_panel_open`（开启新任务时可先调 `wukong_panel_stage` 设 `resetBeforeUpdate: true` 清空上一轮数据并写入标题与验证档位 `tier` 0–3）。
+1. **开工自动打开面板 + Swarm 风格提示**：进入第 2 档及以上任务或并行分身时，先调 `wukong_panel_stage`（设 `resetBeforeUpdate: true` 写入标题、档位与首个运行阶段），再立刻调用 `wukong_panel_open`（Antigravity 传 `{}` 自动触发右侧 `aux_pane` 弹出；Codex / Claude Code 传 `{ openBrowser: true }` 自动打开浏览器伴侣），并在首条进度回复附一句简短入口提示（Antigravity 提示右上角 `+ → Wukong Panel` / 左侧栏入口，Codex 附可点击 `http://127.0.0.1:<端口>/`）。
 2. **推进流水线阶段**：在 `spec`、`plan`、`implement`、`verify`、`review`、`deliver` 切换时调用 `wukong_panel_stage`，写明 `status`（`pending` / `running` / `done` / `failed` / `skipped`）与简短 `summary`。
 3. **同步并行子代理（7 角色像素分身云阵）**：派发或回收子代理 / 群体工作者时调用 `wukong_panel_agent`：
    - 传 `id`（如 `code-scout`、`plan-architect`、`core-author`、`docs-sync`、`e2e-tester`、`pro-verifier`）、`role`（`research` / `planner` / `author` / `docs` / `tester` / `verifier` / `coordinator`）、`group`（工作云岛分组名，如 `探索与规划`、`实现与文档`、`测试与评审`）、`status`（`working` / `waiting` / `done` / `blocked`）、`task` 与 `message`；

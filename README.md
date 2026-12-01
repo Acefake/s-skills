@@ -54,6 +54,14 @@ agy plugin install ./plugins/wukong                                             
 
 启用后自动加载 `rules/AGENTS.md` 与 `hooks.json`。本机开发直接挂载仓库可运行 `powershell -NoProfile -File scripts/bootstrap.ps1`。
 
+**可视化伴侣插件 `wukong-panel`（可选）**
+
+同仓库提供可选的 16-bit 像素可视化伴侣插件 [plugins/wukong-panel](plugins/wukong-panel/skills/wukong-panel/SKILL.md)，支持 6 阶段进度、7 角色像素筋斗云协同动画、截图滑块对比与 P0/P1/P2 评审清单：
+
+- **Antigravity**：`agy plugin install ./plugins/wukong-panel`（或运行 `powershell -NoProfile -File plugins/wukong-panel/scripts/mount_agy.ps1` 同步本机），以原生右侧 `aux_pane` 侧边栏打开。
+- **Codex（CLI / IDE / Desktop）**：运行 `powershell -NoProfile -File plugins/wukong-panel/scripts/setup_codex.ps1` 自动配置 `~/.codex/config.toml`（带 `--web` 回环伴侣），重启后调用 `wukong_panel_open({ openBrowser: true })` 在浏览器实时查看。
+- **Claude Code**：`/plugin install wukong-panel@s-skills`（自带 `.mcp.json` 与 `--web` 浏览器伴侣）。
+
 > 安装或更新后请开新会话；各宿主入口差异见 [宿主适配](plugins/wukong/HOSTS.md)。
 
 ## 初始化

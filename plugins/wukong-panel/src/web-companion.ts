@@ -319,9 +319,14 @@ export async function startWebCompanion(
   });
 
   await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
+    const onError = (err: Error) => {
+      unsubscribe();
+      clearInterval(heartbeat);
+      reject(err);
+    };
+    server.once('error', onError);
     server.listen(port, '127.0.0.1', () => {
-      server.off('error', reject);
+      server.off('error', onError);
       resolve();
     });
   });

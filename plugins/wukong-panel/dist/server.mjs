@@ -29623,9 +29623,14 @@ data: ${JSON.stringify({
     }
   });
   await new Promise((resolve, reject) => {
-    server.once("error", reject);
+    const onError = (err) => {
+      unsubscribe();
+      clearInterval(heartbeat);
+      reject(err);
+    };
+    server.once("error", onError);
     server.listen(port, "127.0.0.1", () => {
-      server.off("error", reject);
+      server.off("error", onError);
       resolve();
     });
   });
@@ -29896,8 +29901,9 @@ function createPanelServer(options) {
         }
       }
       const summary = summarizeState(state);
-      const text = webUrl ? `${summary}
-\u6D4F\u89C8\u5668\u4F34\u4FA3\u5730\u5740\uFF1A${webUrl}` : summary;
+      const hint = webUrl ? `\u6D4F\u89C8\u5668\u4F34\u4FA3\u5730\u5740\uFF1A${webUrl}${browserLaunched ? "\uFF08\u5DF2\u81EA\u52A8\u5728\u6D4F\u89C8\u5668\u6253\u5F00\uFF09" : "\uFF08\u70B9\u51FB\u6216\u590D\u5236\u8BE5\u5730\u5740\u5728\u6D4F\u89C8\u5668\u67E5\u770B\uFF09"}` : "\u63D0\u793A\uFF1AAntigravity \u53F3\u4FA7 Wukong Panel \u5C06\u81EA\u52A8\u5F39\u51FA\uFF1B\u82E5\u6B64\u524D\u624B\u52A8\u5173\u95ED\u8FC7\uFF0C\u53EF\u70B9\u53F3\u4E0A\u89D2\u300C+ \u2192 Wukong Panel\u300D\u6216\u5DE6\u4FA7\u680F\u300CWukong Panel\u300D\u6253\u5F00\u3002";
+      const text = `${summary}
+${hint}`;
       return {
         content: [{ type: "text", text }],
         structuredContent: {

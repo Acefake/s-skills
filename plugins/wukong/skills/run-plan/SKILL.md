@@ -8,7 +8,7 @@ description: "「按这份计划做」「执行实现计划」「派子智能体
 
 T3 Code 中先读 [T3 编排参考](../wukong-router/references/t3-code-tools.md)。独立检出由 T3 创建绑定；任务说明带齐上下文，不假定父历史或未提交文件可见。等待遵循返回的 `next`。
 
-涉及宿主工具或子代理时，按需阅读[宿主适配](../../HOSTS.md)。找不到工具、类型或模型时读 [host-fallback.md](references/host-fallback.md)。
+涉及宿主工具或子代理时，按需阅读[宿主适配](../../HOSTS.md)。找不到工具、类型或模型时读 [host-fallback.md](references/host-fallback.md)。会话检测到 `wukong_panel_open` 时，开工先同步首阶段并调用 `wukong_panel_open` 自动拉起面板（Antigravity `{}` / Codex `{ openBrowser: true }`）并给一句入口提示。
 
 # 执行计划
 

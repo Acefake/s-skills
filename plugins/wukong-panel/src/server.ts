@@ -281,7 +281,10 @@ function createPanelServer(options: CliOptions): PanelRuntime {
       }
 
       const summary = summarizeState(state);
-      const text = webUrl ? `${summary}\n浏览器伴侣地址：${webUrl}` : summary;
+      const hint = webUrl
+        ? `浏览器伴侣地址：${webUrl}${browserLaunched ? '（已自动在浏览器打开）' : '（点击或复制该地址在浏览器查看）'}`
+        : '提示：Antigravity 右侧 Wukong Panel 将自动弹出；若此前手动关闭过，可点右上角「+ → Wukong Panel」或左侧栏「Wukong Panel」打开。';
+      const text = `${summary}\n${hint}`;
       return {
         content: [{ type: 'text', text }],
         structuredContent: {

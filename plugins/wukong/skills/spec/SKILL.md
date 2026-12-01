@@ -6,7 +6,7 @@ description: "「做个新功能」「加个接口」「改一下行为」「先
 本会话首次使用本库技能时，按[全局提示词自检](../wukong-init/references/daily-check.md)只读检查一次。
 ## 运行环境适配
 
-涉及宿主工具或子代理时，按需阅读[宿主适配](../../HOSTS.md)。
+涉及宿主工具或子代理时，按需阅读[宿主适配](../../HOSTS.md)。会话检测到 `wukong_panel_open` 时，开工先同步 `spec` 阶段并调用 `wukong_panel_open` 自动拉起面板（Antigravity `{}` / Codex `{ openBrowser: true }`）并给一句入口提示。
 
 # 把想法变成设计
 
