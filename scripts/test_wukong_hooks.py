@@ -590,6 +590,21 @@ class AgyPluginCompatTest(unittest.TestCase):
         with mock.patch.object(hook, '_git_output', side_effect=[(0, ''), (0, 'main')]):
             self.assertTrue(hook.is_clean_branch(ROOT))
 
+    def test_rules_and_plan_mode_require_docs_persistence_and_project_memory(self):
+        plugin = ROOT / 'plugins/wukong'
+        for rel in ('AGENTS.md', 'rules/AGENTS.md'):
+            text = (plugin / rel).read_text(encoding='utf-8')
+            self.assertIn('project-memory', text, rel)
+            self.assertIn('docs/wukong/', text, rel)
+        for rel in (
+            'skills/spec/SKILL.md',
+            'skills/write-plan/SKILL.md',
+            'skills/wukong-router/references/antigravity-tools.md',
+        ):
+            text = (plugin / rel).read_text(encoding='utf-8')
+            self.assertIn('Plan Mode', text, rel)
+            self.assertIn('docs/wukong/', text, rel)
+
 
 if __name__ == '__main__':
     unittest.main()

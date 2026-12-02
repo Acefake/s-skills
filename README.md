@@ -8,7 +8,7 @@
 
 <p align="center">先定规格、再拆计划、按步实现、审查收尾；排错讲证据，改动按档验证。<br />支持 Codex、Claude Code、Antigravity。</p>
 
-<p align="center">当前版本 1.0.44，共 <strong>40</strong> 个技能：21 个自动选用，19 个点名调用。</p>
+<p align="center">当前版本 1.0.45，共 <strong>40</strong> 个技能：21 个自动选用，19 个点名调用。</p>
 
 <p align="center">
   <a href="#安装">安装</a> ·

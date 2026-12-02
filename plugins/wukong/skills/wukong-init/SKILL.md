@@ -42,7 +42,7 @@ python scripts/global_instructions.py --host antigravity
 
 提示词正文每次从当前插件的 [AGENTS.md](../../AGENTS.md) 读取，版本取自同一插件的 `plugin.json`，不从远端或其他缓存版本拼接。标记块同时记录版本和当前完整规则；版本或正文不同即为 `outdated`。检查返回的 `version` 表示本次期望版本，只有 `configured` 才表示目标已同步。
 
-[短规则](../../AGENTS-snippet.md)、[冻结的旧短规则](references/short-instructions-v1.txt) 和已登记的旧版完整规则（[v1](references/full-instructions-v1.txt)、[v2](references/full-instructions-v2.txt)、[v3](references/full-instructions-v3.txt)、[v4](references/full-instructions-v4.txt)、[v5](references/full-instructions-v5.txt)、[v6](references/full-instructions-v6.txt)、[v7](references/full-instructions-v7.txt)、[v8](references/full-instructions-v8.txt)、[v9](references/full-instructions-v9.txt)、[v10](references/full-instructions-v10.txt)、[v11](references/full-instructions-v11.txt)、[v12](references/full-instructions-v12.txt)）用于识别迁移来源，包含省略两条专利路由的版本。历史快照保留当时的技能名，不随品牌改名更新。识别允许空白、换行和行内代码反引号差异，但要求完整规则独占对应行。检查时报告 `outdated`，显式 `--apply` 后原位替换；保留块外内容、BOM、换行风格和首份备份。出现多个无标记规则块时停止写入，避免猜测该改哪一份。
+[短规则](../../AGENTS-snippet.md)、[冻结的旧短规则](references/short-instructions-v1.txt) 和已登记的旧版完整规则（[v1](references/full-instructions-v1.txt)、[v2](references/full-instructions-v2.txt)、[v3](references/full-instructions-v3.txt)、[v4](references/full-instructions-v4.txt)、[v5](references/full-instructions-v5.txt)、[v6](references/full-instructions-v6.txt)、[v7](references/full-instructions-v7.txt)、[v8](references/full-instructions-v8.txt)、[v9](references/full-instructions-v9.txt)、[v10](references/full-instructions-v10.txt)、[v11](references/full-instructions-v11.txt)、[v12](references/full-instructions-v12.txt)、[v13](references/full-instructions-v13.txt)）用于识别迁移来源，包含省略两条专利路由的版本。历史快照保留当时的技能名，不随品牌改名更新。识别允许空白、换行和行内代码反引号差异，但要求完整规则独占对应行。检查时报告 `outdated`，显式 `--apply` 后原位替换；保留块外内容、BOM、换行风格和首份备份。出现多个无标记规则块时停止写入，避免猜测该改哪一份。
 
 上一代 `<!-- s-wukong:instructions:start -->` / `<!-- s-wukong:instructions:end -->` 标记也会原位迁移为 `wukong` 标记；已有的 `.s-wukong.bak` 和 `.s-atlas.bak` 均保留不动。
 
@@ -56,7 +56,7 @@ python scripts/global_instructions.py --host antigravity
 
 Codex 安装插件不会自动迁移用户级 `hooks.json`，已有全局规则也要查。`global_instructions.py --host codex` 会在 `hooks` 字段附带只读检查，也可单独运行本目录的 `scripts/codex_hooks.py`；它沿用 `CODEX_HOME`，也支持 `--codex-home`。这项结果与全局提示词状态分开报告，不能用提示词 `configured` 代替钩子检查。全局提示词的 `--apply` 不会顺带迁移钩子。
 
-- `outdated`：展示 `changes`；仅在用户授权修复钩子后加 `--apply`。迁移只改已知 Python 调用中指向 `s-atlas`、`s-wukong` 或旧 `wukong` 缓存的内置脚本路径，目标取当前脚本所属插件；保留其他钩子、元数据、BOM、换行风格和首份 `hooks.json.wukong.bak`，第二次运行不再写入。
+- `outdated`：展示 `changes` 与 `shim_changes`；仅在用户授权修复钩子后加 `--apply`。迁移会在 `<CODEX_HOME>/wukong-hooks/` 下生成版本稳定的轻量转发脚本（运行时自动定位 `<CODEX_HOME>/plugins/cache/s-skills/wukong/` 下最新 SemVer 版本或本地开发仓库，插件卸载时静默退出 0），并把已知内置命令迁移到该固定路径；保留其他钩子、元数据、BOM、换行风格和首份 `hooks.json.wukong.bak`，第二次运行不再写入，后续通过市场升级 `wukong` 版本也无需再改 `hooks.json` 或重复审批。
 - `missing`：不自动安装钩子。需要启用时按 [Codex 手动配置](../prompt-sharpen/references/hook.md#codex-手动配置) 给出完整预览，获得安装授权再添加。
 - `manual_review`、`error`：不写文件，报告自定义命令、无效 JSON 或符号链接等实际问题；不做全文件字符串替换。
 

@@ -93,7 +93,7 @@ EOF
 - 合并、保留还是丢弃由[分支收尾](references/finishing-branch.md)决定，不在提交步骤里顺手做。
 - 不改产品代码来让检查变绿。
 - 不把某个聊天软件的按钮或菜单写进步骤。
-- 软衔接（不强行打断提交）：如果本次改动影响了架构、目录、术语或规范且项目已有记录，收尾提一句可用 [project-memory](../project-memory/SKILL.md) `sync` 同步；如果本次刚解决过值得复用的踩坑，收尾提一句可用 [reflect](../reflect/SKILL.md) 沉淀。
+- 提交前同步检查：如果本次 diff 影响了架构、目录、命令、公共能力、钩子或规范，且项目已有记录（如 `docs/project/`、`docs/architecture.md` 等）而 diff 未包含对应更新，提交前主动按 [project-memory](../project-memory/SKILL.md) `sync` 同步受影响章节（或向用户列出受影响条目待确认后一并纳入）；项目尚未建档时，在收尾明确提示可用 `/project-memory init` 建档。如果本次刚解决过值得复用的踩坑，收尾提一句可用 [reflect](../reflect/SKILL.md) 沉淀。
 
 ## 宿主适配
 

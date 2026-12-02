@@ -51,7 +51,7 @@ class PromptSharpenHookTest(unittest.TestCase):
         self.assertIn('wukong:prompt-sharpen', context)
         self.assertNotIn(concrete, context)
         self.assertLess(len(context), 260)
-        for criterion in ('目标', '范围', '约束', '验收', '没文件名不算缺口', '只说了动作'):
+        for criterion in ('目标', '范围', '约束', '验收', '没文件名不算缺口', '只说了动作', 'spec 与 write-plan 落盘'):
             self.assertIn(criterion, context)
 
         # 笼统需求走强触发指令
@@ -61,6 +61,7 @@ class PromptSharpenHookTest(unittest.TestCase):
         self.assertIn('强触发', vague_ctx)
         self.assertIn('wukong:prompt-sharpen', vague_ctx)
         self.assertIn('已补全需求', vague_ctx)
+        self.assertIn('spec→write-plan 落盘', vague_ctx)
         self.assertNotIn(vague, vague_ctx)
 
     def test_long_prompt_produces_fixed_size_context(self):

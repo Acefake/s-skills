@@ -2,7 +2,7 @@
 
 wukong 是一套由代理读取的技能和本地工具，不是独立运行的 Agent 服务。Codex、Claude Code、Antigravity 提供会话和执行能力；本仓库提供技能描述、任务流程、宿主适配和确定性的配置工具。
 
-当前版本 **1.0.44**，共 **40** 个技能：**21** 个可按描述自动选用，**19** 个保持显式调用。自动选用描述的是调用政策，不保证每轮必然触发。
+当前版本 **1.0.45**，共 **40** 个技能：**21** 个可按描述自动选用，**19** 个保持显式调用。自动选用描述的是调用政策，不保证每轮必然触发。
 
 [全景卡片图](architecture/wukong-panorama.html) · [组件关系图](architecture/wukong.html) · [安装与使用](../README.md)
 
@@ -26,12 +26,12 @@ wukong 是一套由代理读取的技能和本地工具，不是独立运行的 
 | 层次 | 负责什么 | 主要位置 |
 |---|---|---|
 | 宿主会话 | 提供模型、文件、终端、浏览器和代理能力；能力是否可用以当前会话为准 | Codex、Claude Code、Antigravity |
-| 全局规则 | 指定如何匹配技能、何时验证、如何评审 | [AGENTS.md](../plugins/wukong/AGENTS.md) |
+| 全局规则 | 指定如何匹配技能、何时验证、文档落盘、如何评审与项目记录同步 | [AGENTS.md](../plugins/wukong/AGENTS.md) |
 | 技能发现与路由 | 优先直接匹配；不明确时才由 wukong-router 判断；不覆盖显式调用政策 | [wukong-router](../plugins/wukong/skills/wukong-router/SKILL.md) 与各技能 frontmatter |
 | 执行流程与能力 | 按任务使用方案、计划、调试、文档、界面、测试等技能 | [skills/](../plugins/wukong/skills/) |
 | 宿主适配 | 把通用动作映射到当前宿主已有的工具，不编造能力 | [HOSTS.md](../plugins/wukong/HOSTS.md) |
 | 钩子 | 会话开始自检、提示词评估、长命令和危险 git 命令提醒、本地使用日志 | [hooks/](../plugins/wukong/hooks/README.md) |
-| 本地持久化 | 幂等同步受管全局规则和角色子代理模型块，写入前确认 | [wukong-init](../plugins/wukong/skills/wukong-init/SKILL.md) |
+| 本地持久化 | 幂等同步受管全局规则、角色子代理模型块与 Codex 稳定钩子转发脚本（`~/.codex/wukong-hooks/`），写入前确认 | [wukong-init](../plugins/wukong/skills/wukong-init/SKILL.md) |
 
 三个宿主共用 `plugins/wukong` 里的技能源文件，各自通过插件清单分发：Claude Code 和 Codex 走市场入口，Antigravity 直接安装插件目录。它们不共享后台进程，也不共享其他机器上的配置。
 
@@ -66,6 +66,8 @@ flowchart TD
 - 独立评审的授权不等于子代理开发的授权。实现是否委派，取决于已有授权。
 - `wukong-swarm`（与 `run-plan` 联动）负责并行群体作战：Antigravity 上主会话作为原生群体协调者通过留言板派工；其他宿主改用当前可用的子代理派发或顺序执行。
 - `architect`、`reflect` 等显式技能不因为“工具可用”就自动启用。`how` 也要点名，普通代码讲解直接回答。
+- 第 2 档及以上任务的功能设计与实现计划须落盘到 `docs/wukong/specs/` 与 `docs/wukong/plans/`；在只读 Plan Mode 中不能以对话或内存计划替代，移交执行阶段的第一步须先完成落盘再改业务代码。
+- 第 2 档起改动若涉及目录结构、核心模块、命令、公共能力、规范或架构决策：项目已有记录（如 `docs/project/` 或 `docs/architecture.md`）时在交付或提交前主动走 `project-memory sync`，尚未建档时建议运行 `/project-memory init`。
 
 ## 三、安装和初始化是两个动作
 

@@ -60,3 +60,7 @@ Antigravity 原生识别本仓库的 `plugins/wukong`（`plugin.json`、`mcp.jso
 ## 内置联动：Wukong Panel 侧边栏（自动开启）
 
 当前会话若检测到 `wukong_panel_open` 工具（随 `wukong` 插件内置 `mcp.json` 自动挂载），进入第 2 档及以上任务、并行分身或 `spec / debug / run-plan / ask-review` 时，**开工第一步先调 `wukong_panel_stage(resetBeforeUpdate: true)` + `wukong_panel_open({})`** 触发 Antigravity 右侧 `aux_pane` 自动弹出，并在首条进度里附一句轻提示（如「已开启 Wukong Panel，可点右侧栏或左侧栏 `Wukong Panel` 查看实时分身进度」）；随后在阶段切换、派发/回收分身、保存验证截图和输出评审项时持续同步。未挂载时静默忽略。
+
+## Plan Mode 与文档落盘衔接
+
+Antigravity 的规划轮（Plan Mode）禁用写文件工具，无法直接写入 `docs/wukong/`。第 2 档及以上任务走 `spec` 或 `write-plan` 时，规划轮必须在 `exit_plan_mode` 传入的 `plan` 开头把「将设计/实现计划落盘到 `docs/wukong/specs/...` / `docs/wukong/plans/...`」明确列为 Step 1，确保执行模型在修改任何业务代码之前先完成文档落盘，不得用内存计划静默替代文件落盘。

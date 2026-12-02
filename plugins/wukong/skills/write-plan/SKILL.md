@@ -14,6 +14,10 @@ description: "「写个实现计划」「先拆步骤」「拆成小步，每一
 
 开始时说明正在使用 write-plan。计划保存到 `docs/wukong/plans/YYYY-MM-DD-<feature-name>.md`；用户指定路径优先。在隔离工作区执行时，执行前按[run-plan](../run-plan/SKILL.md)「先隔离工作区」准备。
 
+<HARD-GATE>
+第 2 档及以上任务的计划**必须落盘**到 `docs/wukong/plans/YYYY-MM-DD-<feature-name>.md`（用户指定路径优先），不能只留在对话文本或宿主 Plan Mode 缓冲区里（除非用户明确要求不写文档）。若当前处于只读计划模式无法写盘，退出计划模式时必须把「先将完整计划落盘到 `docs/wukong/plans/YYYY-MM-DD-<feature-name>.md`」列为执行阶段第一步（在修改任何业务代码之前完成），并在交付报告中给出保存路径。
+</HARD-GATE>
+
 ## 先确定范围和文件结构
 
 1. 检查规格是否覆盖多个独立子系统；需要时拆成可独立交付和验证的子项目计划。

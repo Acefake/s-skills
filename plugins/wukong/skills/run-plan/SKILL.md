@@ -22,7 +22,7 @@ T3 Code 中先读 [T3 编排参考](../wukong-router/references/t3-code-tools.md
 
 1. **审阅计划。** 读完计划，找出疑问。有担心先向用户提；没有就为条目建待办。
 2. **逐任务执行。** 标 in_progress，严格按步骤做，只跑这一步涉及的验证，全量留到最后。按 code-style「交付前自审」审完整差异和关键调用方；按「交付前独立评审」判断是否需要只读子代理评审，发现先核实再改。标 completed。
-3. **收尾。** 全部完成并验证后，审完整任务差异与集成关系，再按 `commit-pr` 的分支收尾验证、给选项、执行所选项。
+3. **收尾。** 全部完成并验证后，审完整任务差异与集成关系；若改动涉及架构、目录、公共能力、命令或规范，先按 [project-memory](../project-memory/SKILL.md) `sync` 同步已有项目记录（尚未建档则在交付说明中提示 `/project-memory init`），再按 `commit-pr` 的分支收尾验证、给选项、执行所选项。
 
 出现下面情况立刻停下来问，不要猜：缺依赖、测试反复失败、计划有关键缺口、看不懂某条说明。协作者改了计划或根本做法要重来时，回到第 1 步。没有用户明确同意，不在 main/master 上开始实现。计划提到某个技能就去用它。
 
@@ -35,7 +35,7 @@ T3 Code 中先读 [T3 编排参考](../wukong-router/references/t3-code-tools.md
 1. 读计划，记下上下文和全局约束，建待办与[进度台账](references/progress-ledger.md)。派任务 1 前先做[计划预检](references/preflight-plan-review.md)。
 2. 每项任务：按 [implementer-prompt.md](implementer-prompt.md) 派实现者；它提问就答，再重新派。实现者回报后按[状态处理](references/implementer-status.md)。
 3. 写差异文件，按 [task-reviewer-prompt.md](task-reviewer-prompt.md) 派评审。有 P0 或 P1 发现就派修复者，修完重新评审，直到规格符合且质量通过。通过后在待办和台账里标完成。
-4. 全部任务完成后，用 `ask-review` 的 [code-reviewer.md](../ask-review/code-reviewer.md) 做终审，再按 `commit-pr` 的分支收尾。
+4. 全部任务完成后，用 `ask-review` 的 [code-reviewer.md](../ask-review/code-reviewer.md) 做终审；若改动涉及架构、目录、公共能力、命令或规范，先按 [project-memory](../project-memory/SKILL.md) `sync` 同步已有项目记录（尚未建档则在交付说明中提示 `/project-memory init`），再按 `commit-pr` 的分支收尾。
 
 要点：
 

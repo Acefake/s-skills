@@ -13,7 +13,7 @@ description: "「做个新功能」「加个接口」「改一下行为」「先
 把目标、需求和取舍整理成可实现的设计。先理解项目和用户意图，再讨论方案；一次问一个问题，能用选择题时优先用选择题。
 
 <HARD-GATE>
-设计呈现并获用户批准前，不调用实现技能、不写代码或搭项目。唯一例外是[wukong-router](../wukong-router/SKILL.md)定义的小改动；它直接走快路。任务简单不等于没有设计，拿不准是否符合快路时按需要设计处理。
+设计呈现、落盘规格文档并获用户批准前，不调用实现技能、不写业务代码或搭项目。唯一例外是[wukong-router](../wukong-router/SKILL.md)定义的小改动快路，或用户明确要求不写文档。任务简单不等于没有设计，拿不准是否符合快路时按需要设计处理。若当前宿主处于只读计划模式（Plan Mode）无法写文件，不能用对话或内存计划替代落盘：必须在移交执行阶段的第一步先写入 `docs/wukong/specs/YYYY-MM-DD-<topic>-design.md`，再进入后续实现或 `write-plan`。
 </HARD-GATE>
 
 ## 执行清单
@@ -25,7 +25,7 @@ description: "「做个新功能」「加个接口」「改一下行为」「先
 3. **澄清目标与约束。** 代码库和文档里能直接查到的事实先自己看，不拿来问用户；再沿当前决策树前沿逐个追问未决问题（每条消息只问一个问题，能给推荐项和选项时优先用选择题），直到没有会改变实现方向的歧义。
 4. **比较方案。** 提出 2–3 种做法，先说推荐项并解释取舍。没有先例的交互或架构决定，先做两三个便宜原型再选，见 [exhaust-the-design-space](references/principles/exhaust-the-design-space.md)。
 5. **呈现设计。** 按复杂度分节，简单部分几句话，复杂部分最多约 200–300 词。覆盖架构、组件、数据流、错误处理和测试，先定核心类型和数据结构再谈逻辑（[foundational-thinking](references/principles/foundational-thinking.md)），每节取得用户确认；发现不一致就回到澄清。
-6. **写规格。** 将确认的设计保存到 `docs/wukong/specs/YYYY-MM-DD-<topic>-design.md`，用户指定路径优先；文档顶部放一张简短的「下游消费索引」表，标明各节分别给 `write-plan`、`run-plan` 或 `ask-review` 消费，避免下游重复通读全文。只有用户已授权提交时，才按[commit-pr](../commit-pr/SKILL.md)提交规格。有 `elements-of-style:writing-clearly-and-concisely` 时使用它。
+6. **写规格。** 将确认的设计保存到 `docs/wukong/specs/YYYY-MM-DD-<topic>-design.md`，用户指定路径优先；文档顶部放一张简短的「下游消费索引」表，标明各节分别给 `write-plan`、`run-plan` 或 `ask-review` 消费，避免下游重复通读全文。对话摘要或宿主 Plan Mode 缓冲区不能替代落盘文件；处于只读计划模式时，将写规格文件作为执行交接第一步。只有用户已授权提交时，才按[commit-pr](../commit-pr/SKILL.md)提交规格。有 `elements-of-style:writing-clearly-and-concisely` 时使用它。
 7. **就地自检。** 按下节检查并修正，不另派一轮审查。
 8. **用户审阅。** 给出已写好的规格路径，请用户审阅；有修改就修订并重新自检，获批后才继续。
 9. **交接计划。** 调用[write-plan](../write-plan/SKILL.md)，不直接转入 impeccable 或其他实现技能。
