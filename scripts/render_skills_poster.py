@@ -16,7 +16,7 @@ PURPOSE = {
  'test-strategy':'定每层测什么','code-style':'规范与交付自审','deslop':'清本次 diff 代码腔','ask-review':'做完派评审核验',
  'fix-review':'核实后再改','wukong-review':'审 PR、分支、安全','commit-pr':'提交、开 PR、收尾','release':'打 tag 写发版说明',
  'how':'讲代码怎么运行','why':'查设计理由与取舍','refactor':'找浅模块出重构报告','archify':'画架构图、流程图','db-migration':'零停机数据库迁移',
- 'impeccable':'界面设计与性能','control-ui':'驱动浏览器点一遍','control-cli':'驱动命令行与 TUI','mcp-builder':'写 MCP Server',
+ 'impeccable':'界面设计与性能','control-ui':'驱动浏览器点一遍','control-cli':'驱动命令行与 TUI','wukong-panel':'像素分身与进度面板','mcp-builder':'写 MCP Server',
  'remotion':'用 React 做视频','e2e':'端到端与偶发失败','docx':'Word 文档','tech-doc':'README、RFC 写作','wukong-proposal':'写方案、策划',
  'author-skill':'新建或大改技能','project-skills':'提取项目专属技能','reflect':'把教训写进技能',
 }
@@ -24,7 +24,7 @@ CARDS = [
  ('入口与协作','编排、长任务与群体','#4f6bed','入',[('入口与配置',['wukong-router','wukong-init']),('工作模式',['architect','worklog','handoff','wukong-swarm'])]),
  ('开发主流程','需求 → 执行 → 收尾','#1f9d55','</>',[('需求到执行',['prompt-sharpen','project-memory','spec','write-plan','run-plan']),
    ('调试、测试与质量',['debug','tdd','test-strategy','code-style','deslop']),('审查与收尾',['ask-review','fix-review','wukong-review','commit-pr','release'])]),
- ('理解与界面','读懂系统、动手操作','#e8710a','◎',[('理解与架构',['how','why','refactor','archify','db-migration']),('界面与真实操作',['impeccable','control-ui','control-cli','mcp-builder','remotion'])]),
+ ('理解与界面','读懂系统、动手操作','#e8710a','◎',[('理解与架构',['how','why','refactor','archify','db-migration']),('界面与真实操作',['impeccable','control-ui','control-cli','wukong-panel','mcp-builder','remotion'])]),
  ('测试、文档与维护','专项测试、写作、技能自身','#d93a6a','✎',[('专项测试',['e2e']),('文档与写作',['docx','tech-doc','wukong-proposal']),('技能维护',['author-skill','project-skills','reflect'])]),
 ]
 allsk = [s for c in CARDS for _,g in c[4] for s in g]
@@ -94,7 +94,7 @@ code{{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--chipbg)
 </style></head><body><div class="page">
 <i class="arc a1"></i><i class="arc a2"></i><i class="arc a3"></i>
 <div class="top"><div>
- <div class="brand"><span>wu</span><span>ko</span><span>ng</span><small>{version} · 38 个技能</small></div>
+ <div class="brand"><span>wu</span><span>ko</span><span>ng</span><small>{version} · {len(actual)} 个技能</small></div>
  <h1>主模型<span class="p">规划</span>，<br>角色子代理<span class="e">执行</span></h1>
  <p class="lead">主模型选技能、定档、规划和裁决；检索、实施、测试、审查交给角色子代理，按角色取模型。Claude Code、Codex、Antigravity 共用同一套规则。</p>
 </div>
@@ -111,7 +111,7 @@ code{{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--chipbg)
 <div class="flow"><div class="big"><div class="logo">主</div><h2>主模型</h2><span class="tag">规划</span></div><div class="arrow">→</div>
  <div class="big ex"><div class="logo">子</div><h2>角色子代理</h2><span class="tag">执行</span></div></div>
 <div class="under"><div>选技能 · 定档 · 规划 · 自审 · 裁决</div><div></div><div>检索 · 实施 · 测试 · 审查</div></div>
-<div class="hub"><div class="pill"><span class="stack">☰</span>wukong 技能编排<small>{auto} 个自动选用 · {38-auto} 个点名调用</small></div></div>
+<div class="hub"><div class="pill"><span class="stack">☰</span>wukong 技能编排<small>{auto} 个自动选用 · {len(actual)-auto} 个点名调用</small></div></div>
 <div class="workers">{cards}</div>
 <div class="bottom">
  <section class="card"><h3><span class="ic sm" style="--c:#3d5afe">档</span>定档 <small>按改动性质，不按文件数</small></h3><ul>

@@ -266,6 +266,7 @@ function createPanelServer(options: CliOptions): PanelRuntime {
       const state = args?.loadDemo ? await store.loadDemo() : await store.getState();
       let webUrl: string | undefined;
       let browserLaunched: boolean | undefined;
+      let launchMode: 'app-window' | 'browser' | undefined;
 
       if (args?.openBrowser || options.enableWeb || companion) {
         try {
@@ -274,6 +275,10 @@ function createPanelServer(options: CliOptions): PanelRuntime {
           if (args?.openBrowser) {
             const res = await launchLocalBrowser(handle.url);
             browserLaunched = res.launched;
+            launchMode = res.mode;
+            if (!res.launched && res.error) {
+              console.error('[wukong-panel] Failed to launch local browser:', res.error);
+            }
           }
         } catch (err) {
           console.error('[wukong-panel] Failed to start web companion:', err);
@@ -281,8 +286,13 @@ function createPanelServer(options: CliOptions): PanelRuntime {
       }
 
       const summary = summarizeState(state);
+      const launchHint = browserLaunched
+        ? launchMode === 'app-window'
+          ? '（已自动弹出独立小窗）'
+          : '（已自动在默认浏览器打开）'
+        : '（点击或复制该地址在浏览器查看）';
       const hint = webUrl
-        ? `浏览器伴侣地址：${webUrl}${browserLaunched ? '（已自动在浏览器打开）' : '（点击或复制该地址在浏览器查看）'}`
+        ? `浏览器伴侣地址：${webUrl}${launchHint}`
         : '提示：Antigravity 右侧 Wukong Panel 将自动弹出；若此前手动关闭过，可点右上角「+ → Wukong Panel」或左侧栏「Wukong Panel」打开。';
       const text = `${summary}\n${hint}`;
       return {
@@ -291,6 +301,7 @@ function createPanelServer(options: CliOptions): PanelRuntime {
           ...statePayload(state),
           ...(webUrl ? { webUrl } : {}),
           ...(browserLaunched !== undefined ? { browserLaunched } : {}),
+          ...(launchMode ? { launchMode } : {}),
         },
       };
     },

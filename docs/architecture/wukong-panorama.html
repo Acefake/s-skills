@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>wukong 技能全景 · 1.0.42</title>
+<title>wukong 技能全景 · 1.0.43</title>
 <style>
 
 *{box-sizing:border-box}
@@ -71,8 +71,8 @@ a{color:inherit}
 </head>
 <body>
 <main class="sheet">
-<h1>wukong 技能全景：一句话怎么走到技能，38 个技能各干什么</h1>
-<p class="intro">支持 Codex / Claude Code / Antigravity · 版本 1.0.42 · 20 个自动选用 / 18 个点名调用 · 先按任务匹配，必要时展开流程。</p>
+<h1>wukong 技能全景：一句话怎么走到技能，39 个技能各干什么</h1>
+<p class="intro">支持 Codex / Claude Code / Antigravity · 版本 1.0.43 · 20 个自动选用 / 19 个点名调用 · 先按任务匹配，必要时展开流程。</p>
 
 <h2 class="section-title">一、从任务到技能</h2>
 <section class="route-grid">
@@ -139,7 +139,7 @@ a{color:inherit}
 <a class="skill-card flow explicit" data-skill="release" data-policy="explicit" href="../../plugins/wukong/skills/release/SKILL.md"><div class="card-title"><strong>release</strong><span class="policy">点名 / 授权派发</span></div><p class="when"><b>何时：</b>/release / 发版 / 打 tag</p><p class="purpose"><b>作用：</b>按插件清单里的版本打 tag，写只含新增、改动、修复的发版说明，创建 GitHub Release。</p></a>
 </section>
 <section class="panel">
-<header><h2>④ 🎨 专项技能<small>17 个</small></h2><p>按任务描述匹配；白底虚线保持显式调用。</p></header>
+<header><h2>④ 🎨 专项技能<small>18 个</small></h2><p>按任务描述匹配；白底虚线保持显式调用。</p></header>
 <div class="two-columns">
 <div>
 <h3>理解与架构</h3>
@@ -152,6 +152,7 @@ a{color:inherit}
 <a class="skill-card special auto" data-skill="impeccable" data-policy="auto" href="../../plugins/wukong/skills/impeccable/SKILL.md"><div class="card-title"><strong>impeccable</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>做页面 / 改界面 / 卡顿掉帧</p><p class="purpose"><b>作用：</b>设计、打磨、加动画、审查样式和无障碍；optimize 守 INP、长任务、帧率和包体积。纯后端不用。</p></a>
 <a class="skill-card special auto" data-skill="control-ui" data-policy="auto" href="../../plugins/wukong/skills/control-ui/SKILL.md"><div class="card-title"><strong>control-ui</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>打开浏览器点一遍 / 截个图</p><p class="purpose"><b>作用：</b>用本地浏览器或 CDP 驱动网页、IDE 或 Electron 取证。</p></a>
 <a class="skill-card special auto" data-skill="control-cli" data-policy="auto" href="../../plugins/wukong/skills/control-cli/SKILL.md"><div class="card-title"><strong>control-cli</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>驱动这个命令行 / 看看这个 TUI</p><p class="purpose"><b>作用：</b>搭本地驾驭装置，不依赖外部服务，也可录一段终端演示。</p></a>
+<a class="skill-card special explicit" data-skill="wukong-panel" data-policy="explicit" href="../../plugins/wukong/skills/wukong-panel/SKILL.md"><div class="card-title"><strong>wukong-panel</strong><span class="policy">点名 / 授权派发</span></div><p class="when"><b>何时：</b>打开 wukong 面板 / 同步到 Wukong Panel</p><p class="purpose"><b>作用：</b>在侧边栏或本地独立小窗，以 16-bit 像素 7 角色动画联动流水线阶段、并行分身、截图对比与 P0/P1/P2 评审清单。</p></a>
 <a class="skill-card special explicit" data-skill="mcp-builder" data-policy="explicit" href="../../plugins/wukong/skills/mcp-builder/SKILL.md"><div class="card-title"><strong>mcp-builder</strong><span class="policy">点名 / 授权派发</span></div><p class="when"><b>何时：</b>写个 MCP Server</p><p class="purpose"><b>作用：</b>设计工具契约，实现服务端并用 MCP 客户端联调。</p></a>
 <a class="skill-card special explicit" data-skill="remotion" data-policy="explicit" href="../../plugins/wukong/skills/remotion/SKILL.md"><div class="card-title"><strong>remotion</strong><span class="policy">点名 / 授权派发</span></div><p class="when"><b>何时：</b>用 Remotion 做视频</p><p class="purpose"><b>作用：</b>用 React 编排镜头、字幕和音轨，渲染并抽查成片。</p></a>
 </div>
@@ -170,7 +171,7 @@ a{color:inherit}
 </div>
 </section>
 </div>
-<p class="footnote">共 38 个技能 · 2 个入口与配置 + 4 个工作模式 + 15 个开发主流程 + 17 个专项技能。<br>这是技能索引与调用路径示意，不是每轮必跑的流水线。文案等第 0 档只看 diff；代码改动先自审，第 2 档起或高风险改动再加只读独立评审。初始化、提交推送与清理分别遵循各自授权。</p>
+<p class="footnote">共 39 个技能 · 2 个入口与配置 + 4 个工作模式 + 15 个开发主流程 + 18 个专项技能。<br>这是技能索引与调用路径示意，不是每轮必跑的流水线。文案等第 0 档只看 diff；代码改动先自审，第 2 档起或高风险改动再加只读独立评审。初始化、提交推送与清理分别遵循各自授权。</p>
 </main>
 </body>
 </html>

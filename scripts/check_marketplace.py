@@ -650,7 +650,8 @@ def main() -> int:
         problems.add(f"invalid JSON: {exc}")
     if problems.ok():
         total = sum(EXPECTED_SKILL_COUNTS.values())
-        print(f"marketplace check passed ({total} skills, {len(PLUGIN_ORDER)} plugins)")
+        unit = "plugin" if len(PLUGIN_ORDER) == 1 else "plugins"
+        print(f"marketplace check passed ({total} skills, {len(PLUGIN_ORDER)} {unit})")
         return 0
     print(f"marketplace check failed ({len(problems.items)} problems):", file=sys.stderr)
     for item in problems.items:

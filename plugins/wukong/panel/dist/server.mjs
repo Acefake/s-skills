@@ -248,10 +248,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path3) {
-  if (!path3)
+function getElementAtPath(obj, path4) {
+  if (!path4)
     return obj;
-  return path3.reduce((acc, key) => acc?.[key], obj);
+  return path4.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -500,11 +500,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path3, issues) {
+function prefixIssues(path4, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path3);
+    iss.path.unshift(path4);
     return iss;
   });
 }
@@ -693,7 +693,7 @@ function treeifyError(error40, _mapper) {
     return issue2.message;
   };
   const result = { errors: [] };
-  const processError = (error41, path3 = []) => {
+  const processError = (error41, path4 = []) => {
     var _a, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
@@ -703,7 +703,7 @@ function treeifyError(error40, _mapper) {
       } else if (issue2.code === "invalid_element") {
         processError({ issues: issue2.issues }, issue2.path);
       } else {
-        const fullpath = [...path3, ...issue2.path];
+        const fullpath = [...path4, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -733,9 +733,9 @@ function treeifyError(error40, _mapper) {
   processError(error40);
   return result;
 }
-function toDotPath(path3) {
+function toDotPath(path4) {
   const segs = [];
-  for (const seg of path3) {
+  for (const seg of path4) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -14885,8 +14885,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path3) {
-      let input = path3;
+    function removeDotSegments(path4) {
+      let input = path4;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -14960,11 +14960,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path3) {
-      if (path3 === "" || path3[0] === "/") {
-        return removeDotSegments(path3);
+    function removeDotSegmentsRelative(path4) {
+      if (path4 === "" || path4[0] === "/") {
+        return removeDotSegments(path4);
       }
-      const segments = path3.split("/");
+      const segments = path4.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -15327,8 +15327,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path3 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path3 && path3 !== "/" ? path3 : void 0;
+        const path4 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path4 && path4 !== "/" ? path4 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -18881,7 +18881,7 @@ var require_dist = __commonJS({
 // src/server.ts
 import { promises as fs3 } from "node:fs";
 import os from "node:os";
-import path2 from "node:path";
+import path3 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v3/helpers/util.js
@@ -19243,8 +19243,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path3, errorMaps, issueData } = params;
-  const fullPath = [...path3, ...issueData.path || []];
+  const { data, path: path4, errorMaps, issueData } = params;
+  const fullPath = [...path4, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -19359,11 +19359,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path3, key) {
+  constructor(parent, value, path4, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path3;
+    this._path = path4;
     this._key = key;
   }
   get path() {
@@ -22902,11 +22902,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path3) {
-  if (path3.length === 0) {
+function getDotPath(path4) {
+  if (path4.length === 0) {
     return "object root";
   }
-  return path3.reduce((acc, seg, index) => {
+  return path4.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -29380,8 +29380,9 @@ var PanelStore = class {
 
 // src/web-companion.ts
 import { spawn } from "node:child_process";
-import { promises as fs2 } from "node:fs";
+import { promises as fs2, statSync } from "node:fs";
 import http from "node:http";
+import path2 from "node:path";
 var MAX_APP_HTML_BYTES = 10 * 1024 * 1024;
 var MAX_POST_BODY_BYTES = 64 * 1024;
 var MAX_SSE_CLIENTS = 16;
@@ -29676,25 +29677,95 @@ data: ${JSON.stringify({
     }
   };
 }
-function launchLocalBrowser(url2) {
+function isRegularExecutableFile(filePath) {
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+function listChromiumAppCandidates(platform, env, p2) {
+  const candidates = [];
+  const custom2 = env.WUKONG_PANEL_BROWSER?.trim();
+  if (custom2 && p2.isAbsolute(custom2)) {
+    candidates.push(custom2);
+  }
+  if (platform === "win32") {
+    const pf86 = env["ProgramFiles(x86)"]?.trim();
+    const pf = env.ProgramFiles?.trim();
+    const localAppData = env.LOCALAPPDATA?.trim();
+    if (pf86) candidates.push(p2.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"));
+    if (pf) candidates.push(p2.join(pf, "Microsoft", "Edge", "Application", "msedge.exe"));
+    if (localAppData) candidates.push(p2.join(localAppData, "Microsoft", "Edge", "Application", "msedge.exe"));
+    if (pf) candidates.push(p2.join(pf, "Google", "Chrome", "Application", "chrome.exe"));
+    if (pf86) candidates.push(p2.join(pf86, "Google", "Chrome", "Application", "chrome.exe"));
+    if (localAppData) {
+      candidates.push(p2.join(localAppData, "Google", "Chrome", "Application", "chrome.exe"));
+      candidates.push(p2.join(localAppData, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"));
+    }
+    return candidates;
+  }
+  if (platform === "darwin") {
+    candidates.push(
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium"
+    );
+    return candidates;
+  }
+  candidates.push(
+    "/usr/bin/microsoft-edge",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/brave-browser"
+  );
+  return candidates;
+}
+function resolveBrowserLaunchCommand(url2, opts) {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url2)) {
+    return null;
+  }
+  const platform = opts?.platform ?? process.platform;
+  const env = opts?.env ?? process.env;
+  const exists = opts?.exists ?? isRegularExecutableFile;
+  const pathOps = platform === "win32" ? path2.win32 : path2.posix;
+  for (const candidate of listChromiumAppCandidates(platform, env, pathOps)) {
+    if (exists(candidate)) {
+      return {
+        cmd: candidate,
+        args: [`--app=${url2}`, "--window-size=560,920"],
+        mode: "app-window"
+      };
+    }
+  }
+  if (platform === "win32") {
+    return { cmd: "rundll32.exe", args: ["url.dll,FileProtocolHandler", url2], mode: "browser" };
+  }
+  if (platform === "darwin") {
+    return { cmd: "open", args: [url2], mode: "browser" };
+  }
+  return { cmd: "xdg-open", args: [url2], mode: "browser" };
+}
+function launchLocalBrowser(url2) {
+  const launch = resolveBrowserLaunchCommand(url2);
+  if (!launch) {
     return Promise.resolve({ launched: false, error: "Refused to open non-loopback URL" });
   }
-  const cmd = process.platform === "win32" ? "rundll32.exe" : process.platform === "darwin" ? "open" : "xdg-open";
-  const args = process.platform === "win32" ? ["url.dll,FileProtocolHandler", url2] : [url2];
   return new Promise((resolve) => {
     try {
-      const child = spawn(cmd, args, {
+      const child = spawn(launch.cmd, launch.args, {
         detached: true,
         stdio: "ignore",
-        windowsHide: true
+        windowsHide: launch.mode !== "app-window"
       });
       child.once("error", (err) => {
         resolve({ launched: false, error: err.message });
       });
       child.once("spawn", () => {
         child.unref();
-        resolve({ launched: true });
+        resolve({ launched: true, mode: launch.mode });
       });
     } catch (err) {
       resolve({ launched: false, error: err instanceof Error ? err.message : String(err) });
@@ -29727,9 +29798,9 @@ function parsePort(raw) {
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : 0;
 }
 function parseCliOptions(argv) {
-  const hereDir = path2.dirname(fileURLToPath(import.meta.url));
-  let dataDir = process.env.WUKONG_PANEL_DATA_DIR?.trim() || path2.join(os.homedir(), ".wukong", "panel-data");
-  let appHtmlPath = process.env.WUKONG_PANEL_APP_HTML?.trim() || path2.join(hereDir, "app.html");
+  const hereDir = path3.dirname(fileURLToPath(import.meta.url));
+  let dataDir = process.env.WUKONG_PANEL_DATA_DIR?.trim() || path3.join(os.homedir(), ".wukong", "panel-data");
+  let appHtmlPath = process.env.WUKONG_PANEL_APP_HTML?.trim() || path3.join(hereDir, "app.html");
   let enableWeb = /^(1|true|yes)$/i.test(process.env.WUKONG_PANEL_WEB?.trim() ?? "");
   let webOnly = false;
   let webPort = parsePort(process.env.WUKONG_PANEL_WEB_PORT);
@@ -29764,8 +29835,8 @@ function parseCliOptions(argv) {
     }
   }
   return {
-    dataDir: path2.resolve(dataDir),
-    appHtmlPath: path2.resolve(appHtmlPath),
+    dataDir: path3.resolve(dataDir),
+    appHtmlPath: path3.resolve(appHtmlPath),
     enableWeb,
     webOnly,
     webPort
@@ -29910,6 +29981,7 @@ function createPanelServer(options) {
       const state = args?.loadDemo ? await store.loadDemo() : await store.getState();
       let webUrl;
       let browserLaunched;
+      let launchMode;
       if (args?.openBrowser || options.enableWeb || companion) {
         try {
           const handle = await ensureWebCompanion();
@@ -29917,13 +29989,18 @@ function createPanelServer(options) {
           if (args?.openBrowser) {
             const res = await launchLocalBrowser(handle.url);
             browserLaunched = res.launched;
+            launchMode = res.mode;
+            if (!res.launched && res.error) {
+              console.error("[wukong-panel] Failed to launch local browser:", res.error);
+            }
           }
         } catch (err) {
           console.error("[wukong-panel] Failed to start web companion:", err);
         }
       }
       const summary = summarizeState(state);
-      const hint = webUrl ? `\u6D4F\u89C8\u5668\u4F34\u4FA3\u5730\u5740\uFF1A${webUrl}${browserLaunched ? "\uFF08\u5DF2\u81EA\u52A8\u5728\u6D4F\u89C8\u5668\u6253\u5F00\uFF09" : "\uFF08\u70B9\u51FB\u6216\u590D\u5236\u8BE5\u5730\u5740\u5728\u6D4F\u89C8\u5668\u67E5\u770B\uFF09"}` : "\u63D0\u793A\uFF1AAntigravity \u53F3\u4FA7 Wukong Panel \u5C06\u81EA\u52A8\u5F39\u51FA\uFF1B\u82E5\u6B64\u524D\u624B\u52A8\u5173\u95ED\u8FC7\uFF0C\u53EF\u70B9\u53F3\u4E0A\u89D2\u300C+ \u2192 Wukong Panel\u300D\u6216\u5DE6\u4FA7\u680F\u300CWukong Panel\u300D\u6253\u5F00\u3002";
+      const launchHint = browserLaunched ? launchMode === "app-window" ? "\uFF08\u5DF2\u81EA\u52A8\u5F39\u51FA\u72EC\u7ACB\u5C0F\u7A97\uFF09" : "\uFF08\u5DF2\u81EA\u52A8\u5728\u9ED8\u8BA4\u6D4F\u89C8\u5668\u6253\u5F00\uFF09" : "\uFF08\u70B9\u51FB\u6216\u590D\u5236\u8BE5\u5730\u5740\u5728\u6D4F\u89C8\u5668\u67E5\u770B\uFF09";
+      const hint = webUrl ? `\u6D4F\u89C8\u5668\u4F34\u4FA3\u5730\u5740\uFF1A${webUrl}${launchHint}` : "\u63D0\u793A\uFF1AAntigravity \u53F3\u4FA7 Wukong Panel \u5C06\u81EA\u52A8\u5F39\u51FA\uFF1B\u82E5\u6B64\u524D\u624B\u52A8\u5173\u95ED\u8FC7\uFF0C\u53EF\u70B9\u53F3\u4E0A\u89D2\u300C+ \u2192 Wukong Panel\u300D\u6216\u5DE6\u4FA7\u680F\u300CWukong Panel\u300D\u6253\u5F00\u3002";
       const text = `${summary}
 ${hint}`;
       return {
@@ -29931,7 +30008,8 @@ ${hint}`;
         structuredContent: {
           ...statePayload(state),
           ...webUrl ? { webUrl } : {},
-          ...browserLaunched !== void 0 ? { browserLaunched } : {}
+          ...browserLaunched !== void 0 ? { browserLaunched } : {},
+          ...launchMode ? { launchMode } : {}
         }
       };
     }

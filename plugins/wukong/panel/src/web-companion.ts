@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
-import { promises as fs } from 'node:fs';
+import { promises as fs, statSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import { PanelStore } from './store.js';
 import { computeReviewVerdict, type FindingStatus, type PipelineState } from './types.js';
 
@@ -356,36 +357,132 @@ export async function startWebCompanion(
   };
 }
 
+export interface BrowserLaunchCommand {
+  cmd: string;
+  args: string[];
+  mode: 'app-window' | 'browser';
+}
+
+function isRegularExecutableFile(filePath: string): boolean {
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function listChromiumAppCandidates(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+  p: path.PlatformPath,
+): string[] {
+  const candidates: string[] = [];
+  const custom = env.WUKONG_PANEL_BROWSER?.trim();
+  if (custom && p.isAbsolute(custom)) {
+    candidates.push(custom);
+  }
+
+  if (platform === 'win32') {
+    const pf86 = env['ProgramFiles(x86)']?.trim();
+    const pf = env.ProgramFiles?.trim();
+    const localAppData = env.LOCALAPPDATA?.trim();
+    if (pf86) candidates.push(p.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
+    if (pf) candidates.push(p.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
+    if (localAppData) candidates.push(p.join(localAppData, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
+    if (pf) candidates.push(p.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'));
+    if (pf86) candidates.push(p.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'));
+    if (localAppData) {
+      candidates.push(p.join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe'));
+      candidates.push(p.join(localAppData, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'));
+    }
+    return candidates;
+  }
+
+  if (platform === 'darwin') {
+    candidates.push(
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+      '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+      '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    );
+    return candidates;
+  }
+
+  candidates.push(
+    '/usr/bin/microsoft-edge',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/brave-browser',
+  );
+  return candidates;
+}
+
 /**
- * Safely launch the OS default browser pointing exclusively at a local 127.0.0.1 URL
- * using detached spawn (zero shell interpolation and never blocks on long-lived xdg-open).
+ * Resolve a safe standalone `--app=` browser window command on 127.0.0.1 URLs,
+ * falling back to the OS default browser when no Chromium-family binary is installed.
  */
-export function launchLocalBrowser(url: string): Promise<{ launched: boolean; error?: string }> {
+export function resolveBrowserLaunchCommand(
+  url: string,
+  opts?: {
+    platform?: NodeJS.Platform;
+    env?: NodeJS.ProcessEnv;
+    exists?: (p: string) => boolean;
+  },
+): BrowserLaunchCommand | null {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url)) {
+    return null;
+  }
+
+  const platform = opts?.platform ?? process.platform;
+  const env = opts?.env ?? process.env;
+  const exists = opts?.exists ?? isRegularExecutableFile;
+  const pathOps = platform === 'win32' ? path.win32 : path.posix;
+
+  for (const candidate of listChromiumAppCandidates(platform, env, pathOps)) {
+    if (exists(candidate)) {
+      return {
+        cmd: candidate,
+        args: [`--app=${url}`, '--window-size=560,920'],
+        mode: 'app-window',
+      };
+    }
+  }
+
+  if (platform === 'win32') {
+    return { cmd: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', url], mode: 'browser' };
+  }
+  if (platform === 'darwin') {
+    return { cmd: 'open', args: [url], mode: 'browser' };
+  }
+  return { cmd: 'xdg-open', args: [url], mode: 'browser' };
+}
+
+/**
+ * Safely launch a standalone borderless app window (or OS default browser fallback) pointing
+ * exclusively at a local 127.0.0.1 URL using detached spawn without shell interpolation.
+ */
+export function launchLocalBrowser(
+  url: string,
+): Promise<{ launched: boolean; mode?: 'app-window' | 'browser'; error?: string }> {
+  const launch = resolveBrowserLaunchCommand(url);
+  if (!launch) {
     return Promise.resolve({ launched: false, error: 'Refused to open non-loopback URL' });
   }
-  const cmd =
-    process.platform === 'win32'
-      ? 'rundll32.exe'
-      : process.platform === 'darwin'
-        ? 'open'
-        : 'xdg-open';
-  const args =
-    process.platform === 'win32' ? ['url.dll,FileProtocolHandler', url] : [url];
 
   return new Promise((resolve) => {
     try {
-      const child = spawn(cmd, args, {
+      const child = spawn(launch.cmd, launch.args, {
         detached: true,
         stdio: 'ignore',
-        windowsHide: true,
+        windowsHide: launch.mode !== 'app-window',
       });
       child.once('error', (err) => {
         resolve({ launched: false, error: err.message });
       });
       child.once('spawn', () => {
         child.unref();
-        resolve({ launched: true });
+        resolve({ launched: true, mode: launch.mode });
       });
     } catch (err) {
       resolve({ launched: false, error: err instanceof Error ? err.message : String(err) });

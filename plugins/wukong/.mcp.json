@@ -3,7 +3,7 @@
     "wukong-panel": {
       "command": "node",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/dist/server.mjs",
+        "${CLAUDE_PLUGIN_ROOT}/panel/dist/server.mjs",
         "--data-dir=${CLAUDE_PLUGIN_DATA}",
         "--web"
       ]

@@ -4,6 +4,8 @@ description: "「打开 wukong 面板」「同步到 Wukong Panel」「把分身
 disable-model-invocation: true
 ---
 
+本会话首次使用本库技能时，按[全局提示词自检](../wukong-init/references/daily-check.md)只读检查一次。
+
 # Wukong Panel 流水线与 7 角色分身联动
 
 本技能用于把当前会话中的 **6 阶段流水线**、**7 角色并行子代理（像素分身云阵）**、**截图前后对比证据** 与 **评审发现（P0/P1/P2）** 同步到 `Wukong Panel`（Antigravity 右侧常驻侧边栏，或 Codex / Claude Code 本地 `127.0.0.1` 浏览器伴侣）。
@@ -16,10 +18,10 @@ disable-model-invocation: true
 
 - **Antigravity**：直接调用 `wukong_panel_open({})` 打开右侧常驻 `aux_pane` / `global` MCP App 侧边栏。
 - **Codex（CLI / IDE / Desktop）**：
-  - 安装配置：在仓库根目录运行 `powershell -NoProfile -File plugins/wukong-panel/scripts/setup_codex.ps1`（或在 `~/.codex/config.toml` 配置 `[mcp_servers.wukong_panel]` 并传入 `--web` 参数）。
-  - 打开面板：调用 `wukong_panel_open({ openBrowser: true })` 按需启动回环地址 `http://127.0.0.1:<端口>/` 伴侣页并自动打开浏览器；可在回复中直接输出可点击 Markdown 链接 `[打开 Wukong Panel](http://127.0.0.1:<端口>/)`。
-  - 离线单独查看：`node plugins/wukong-panel/dist/server.mjs --data-dir="$HOME/.codex/wukong-panel-data" --web-only`。
-- **Claude Code**：安装 `wukong-panel` 插件后通过根 `.mcp.json` 自动挂载本地 stdio MCP + `--web` 浏览器伴侣，调用 `wukong_panel_open({ openBrowser: true })` 查看面板。
+  - 安装配置：在仓库根目录运行 `powershell -NoProfile -File plugins/wukong/panel/scripts/setup_codex.ps1`（或在 `~/.codex/config.toml` 配置 `[mcp_servers.wukong_panel]` 并传入 `--web` 参数）。
+  - 打开面板：调用 `wukong_panel_open({ openBrowser: true })` 按需启动回环地址 `http://127.0.0.1:<端口>/`，优先通过本机浏览器 `--app=` 弹出独立无边框小窗（不可用时回退默认浏览器，也可用 `WUKONG_PANEL_BROWSER` 环境变量指定可执行路径）；同时在回复中输出可点击链接 `[打开 Wukong Panel](http://127.0.0.1:<端口>/)`。
+  - 离线单独查看：`node plugins/wukong/panel/dist/server.mjs --data-dir="$HOME/.codex/wukong-panel-data" --web-only`。
+- **Claude Code**：安装 `wukong` 插件后通过根 `.mcp.json` 自动挂载本地 stdio MCP + `--web` 浏览器伴侣，调用 `wukong_panel_open({ openBrowser: true })` 查看面板。
 
 ## 标准同步顺序
 

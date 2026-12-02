@@ -18,6 +18,8 @@ const appHtmlPath = path.join(rootDir, 'dist', 'app.html');
 let tmpRoot = '';
 let PanelStore;
 let startWebCompanion;
+let resolveBrowserLaunchCommand;
+let launchLocalBrowser;
 
 before(async () => {
   tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'wukong-panel-web-'));
@@ -42,6 +44,8 @@ before(async () => {
   const webMod = await import(pathToFileURL(bundlePath).href);
   const storeMod = await import(pathToFileURL(storePath).href);
   startWebCompanion = webMod.startWebCompanion;
+  resolveBrowserLaunchCommand = webMod.resolveBrowserLaunchCommand;
+  launchLocalBrowser = webMod.launchLocalBrowser;
   PanelStore = storeMod.PanelStore;
 });
 
@@ -309,3 +313,96 @@ test(
     assert.equal((second.match(/\[mcp_servers\.wukong_panel\]/g) ?? []).length, 1);
   },
 );
+
+test('resolveBrowserLaunchCommand selects standalone --app window, honors WUKONG_PANEL_BROWSER, and falls back safely', async () => {
+  assert.equal(resolveBrowserLaunchCommand('https://example.com/'), null);
+  assert.equal(resolveBrowserLaunchCommand('http://127.0.0.1:8080/evil'), null);
+  assert.deepEqual(await launchLocalBrowser('https://example.com/'), {
+    launched: false,
+    error: 'Refused to open non-loopback URL',
+  });
+
+  // Real filesystem directory (like a macOS .app folder) must NOT be treated as executable file
+  assert.equal(
+    resolveBrowserLaunchCommand('http://127.0.0.1:4321/', {
+      platform: 'win32',
+      env: { WUKONG_PANEL_BROWSER: tmpRoot },
+    })?.cmd === tmpRoot,
+    false,
+  );
+
+  const winEdge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+  const customBrowser = 'D:\\Browsers\\custom-chrome.exe';
+
+  const edgeCmd = resolveBrowserLaunchCommand('http://127.0.0.1:4321/', {
+    platform: 'win32',
+    env: { 'ProgramFiles(x86)': 'C:\\Program Files (x86)' },
+    exists: (p) => p === winEdge,
+  });
+  assert.deepEqual(edgeCmd, {
+    cmd: winEdge,
+    args: ['--app=http://127.0.0.1:4321/', '--window-size=560,920'],
+    mode: 'app-window',
+  });
+
+  const overrideCmd = resolveBrowserLaunchCommand('http://127.0.0.1:4321/', {
+    platform: 'win32',
+    env: {
+      WUKONG_PANEL_BROWSER: customBrowser,
+      'ProgramFiles(x86)': 'C:\\Program Files (x86)',
+    },
+    exists: (p) => p === customBrowser || p === winEdge,
+  });
+  assert.deepEqual(overrideCmd, {
+    cmd: customBrowser,
+    args: ['--app=http://127.0.0.1:4321/', '--window-size=560,920'],
+    mode: 'app-window',
+  });
+
+  // Relative or missing WUKONG_PANEL_BROWSER falls back cleanly
+  const relIgnored = resolveBrowserLaunchCommand('http://127.0.0.1:4321/', {
+    platform: 'win32',
+    env: { WUKONG_PANEL_BROWSER: 'relative\\evil.exe' },
+    exists: () => false,
+  });
+  assert.deepEqual(relIgnored, {
+    cmd: 'rundll32.exe',
+    args: ['url.dll,FileProtocolHandler', 'http://127.0.0.1:4321/'],
+    mode: 'browser',
+  });
+
+  const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const macCmd = resolveBrowserLaunchCommand('http://127.0.0.1:4321/', {
+    platform: 'darwin',
+    env: { WUKONG_PANEL_BROWSER: '/nonexistent/browser' },
+    exists: (p) => p === macChrome,
+  });
+  assert.deepEqual(macCmd, {
+    cmd: macChrome,
+    args: ['--app=http://127.0.0.1:4321/', '--window-size=560,920'],
+    mode: 'app-window',
+  });
+
+  const linuxEdge = '/usr/bin/microsoft-edge';
+  const linuxApp = resolveBrowserLaunchCommand('http://127.0.0.1:4321/', {
+    platform: 'linux',
+    env: {},
+    exists: (p) => p === linuxEdge,
+  });
+  assert.deepEqual(linuxApp, {
+    cmd: linuxEdge,
+    args: ['--app=http://127.0.0.1:4321/', '--window-size=560,920'],
+    mode: 'app-window',
+  });
+
+  const linuxFallback = resolveBrowserLaunchCommand('http://127.0.0.1:4321/', {
+    platform: 'linux',
+    env: {},
+    exists: () => false,
+  });
+  assert.deepEqual(linuxFallback, {
+    cmd: 'xdg-open',
+    args: ['http://127.0.0.1:4321/'],
+    mode: 'browser',
+  });
+});
