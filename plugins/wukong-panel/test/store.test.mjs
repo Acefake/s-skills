@@ -340,4 +340,42 @@ test('corrupted state.json, missing stages normalization, 0-byte/dir checks, ID 
   for (const role of ['research', 'planner', 'author', 'docs', 'tester', 'verifier']) {
     assert.ok(demoRoles.has(role), `demo should include role ${role}`);
   }
+
+  // 8. F-002: worker whose mapped stage is still pending attaches to current active stage (not phantom deliver row)
+  await store2.updateStage({
+    resetBeforeUpdate: true,
+    title: 'docs stage mapping',
+    tier: 1,
+    stageId: 'implement',
+    status: 'running',
+    summary: '实现中',
+  });
+  const { state: docsEarlyState } = await store2.upsertAgent({
+    id: 'docs-auditor',
+    role: 'docs',
+    status: 'working',
+    message: '实现期间顺手核对文档',
+  });
+  assert.equal(docsEarlyState.events[docsEarlyState.events.length - 1].stageId, 'implement');
+
+  // When explicit stageId is provided, it overrides automatic stage resolution
+  const { state: explicitStageState } = await store2.upsertAgent({
+    id: 'docs-auditor',
+    role: 'docs',
+    stageId: 'spec',
+    status: 'done',
+    message: '显式归属 spec',
+  });
+  assert.equal(explicitStageState.events[explicitStageState.events.length - 1].stageId, 'spec');
+
+  // Once deliver is running, docs defaults back to deliver
+  await store2.updateStage({ stageId: 'implement', status: 'done' });
+  await store2.updateStage({ stageId: 'deliver', status: 'running' });
+  const { state: docsDeliverState } = await store2.upsertAgent({
+    id: 'docs-auditor',
+    role: 'docs',
+    status: 'done',
+    message: '交付归档完成',
+  });
+  assert.equal(docsDeliverState.events[docsDeliverState.events.length - 1].stageId, 'deliver');
 });

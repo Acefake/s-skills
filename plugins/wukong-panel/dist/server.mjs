@@ -29292,6 +29292,9 @@ var PanelStore = class {
     return this.enqueue(async () => {
       const next = structuredClone(await this.ensureLoaded());
       const ts = nowIso();
+      const activeStage = next.stages.find(
+        (s) => s.status === "running" || s.status === "failed"
+      );
       if (input.remove) {
         const beforeLen = next.agents.length;
         next.agents = next.agents.filter((a) => a.id !== id);
@@ -29300,7 +29303,12 @@ var PanelStore = class {
         }
         next.version += 1;
         next.updatedAt = ts;
-        appendEvent(next, "implement", "agent", `\u6536\u56DE\u5206\u8EAB @${id}`);
+        appendEvent(
+          next,
+          input.stageId ?? activeStage?.id ?? "implement",
+          "agent",
+          `\u6536\u56DE\u5206\u8EAB @${id}`
+        );
         const persisted2 = await this.persist(next);
         return { removed: true, state: structuredClone(persisted2) };
       }
@@ -29336,9 +29344,12 @@ var PanelStore = class {
         tester: "verify",
         verifier: "review"
       };
+      const mappedStageId = roleStageMap[agent.role] ?? "implement";
+      const mappedStage = next.stages.find((s) => s.id === mappedStageId);
+      const eventStageId = input.stageId ?? (mappedStage && mappedStage.status !== "pending" ? mappedStageId : activeStage?.id ?? mappedStageId);
       appendEvent(
         next,
-        roleStageMap[agent.role] ?? "implement",
+        eventStageId,
         "agent",
         `@${agent.id} [${agent.status}]: ${msgTail}`
       );
@@ -30043,7 +30054,8 @@ ${summarizeState(state)}`
         id: external_exports.string().min(1).describe("\u5206\u8EAB\u6807\u8BC6\uFF08\u5982 protocol-author\u3001verifier\uFF09"),
         status: AgentStatusSchema.optional().describe("\u72B6\u6001\uFF1Aworking / waiting / done / blocked\uFF08remove=true \u65F6\u53EF\u7701\u7565\uFF09"),
         name: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5C55\u793A\u540D\u79F0"),
-        role: AgentRoleSchema.optional().describe("\u53EF\u9009\uFF1A\u89D2\u8272\uFF08author / docs / research / verifier / tester / coordinator\uFF09"),
+        role: AgentRoleSchema.optional().describe("\u53EF\u9009\uFF1A\u89D2\u8272\uFF08author / docs / research / planner / verifier / tester / coordinator\uFF09"),
+        stageId: StageIdSchema.optional().describe("\u53EF\u9009\uFF1A\u663E\u5F0F\u6307\u5B9A\u8BE5\u5206\u8EAB\u52A8\u6001\u5F52\u5C5E\u7684\u6D41\u6C34\u7EBF\u9636\u6BB5\uFF08\u9ED8\u8BA4\u81EA\u52A8\u5173\u8054\u5F53\u524D\u6D3B\u8DC3\u9636\u6BB5\u6216\u89D2\u8272\u5BF9\u5E94\u9636\u6BB5\uFF09"),
         group: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u6240\u5C5E\u4E91\u5C9B\u5206\u7EC4\u540D\uFF08\u5982 \u534F\u8BAE\u4FEE\u590D\u4E0E\u6587\u6863\uFF09"),
         task: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u5F53\u524D\u5206\u5DE5\u8BF4\u660E"),
         message: external_exports.string().optional().describe("\u53EF\u9009\uFF1A\u6700\u65B0\u534F\u540C\u6D88\u606F"),

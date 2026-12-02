@@ -314,6 +314,9 @@ export function buildPixelCloudFormationCanvas(
         tabindex: '0',
         'aria-label': `${agent.name} (${roleMeta.label} · ${agent.status})`,
       });
+      const tip = svgEl('title');
+      tip.textContent = `${agent.name} · ${roleMeta.label}${agent.task ? ` — ${agent.task}` : ''}`;
+      cloneG.append(tip);
 
       cloneG.addEventListener('click', () => options.onSelectAgent(agent.id));
       cloneG.addEventListener('keydown', (e) => {

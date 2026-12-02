@@ -187,6 +187,7 @@ export interface UpsertAgentInput {
   id: string;
   name?: string;
   role?: AgentRole;
+  stageId?: StageId;
   group?: string;
   status?: AgentStatus;
   task?: string;
@@ -579,6 +580,9 @@ export class PanelStore {
     return this.enqueue(async () => {
       const next = structuredClone(await this.ensureLoaded());
       const ts = nowIso();
+      const activeStage = next.stages.find(
+        (s) => s.status === 'running' || s.status === 'failed',
+      );
 
       if (input.remove) {
         const beforeLen = next.agents.length;
@@ -588,7 +592,12 @@ export class PanelStore {
         }
         next.version += 1;
         next.updatedAt = ts;
-        appendEvent(next, 'implement', 'agent', `收回分身 @${id}`);
+        appendEvent(
+          next,
+          input.stageId ?? activeStage?.id ?? 'implement',
+          'agent',
+          `收回分身 @${id}`,
+        );
         const persisted = await this.persist(next);
         return { removed: true, state: structuredClone(persisted) };
       }
@@ -628,9 +637,16 @@ export class PanelStore {
         tester: 'verify',
         verifier: 'review',
       };
+      const mappedStageId = roleStageMap[agent.role] ?? 'implement';
+      const mappedStage = next.stages.find((s) => s.id === mappedStageId);
+      const eventStageId: StageId =
+        input.stageId ??
+        (mappedStage && mappedStage.status !== 'pending'
+          ? mappedStageId
+          : (activeStage?.id ?? mappedStageId));
       appendEvent(
         next,
-        roleStageMap[agent.role] ?? 'implement',
+        eventStageId,
         'agent',
         `@${agent.id} [${agent.status}]: ${msgTail}`,
       );

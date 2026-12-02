@@ -131,6 +131,9 @@ input:focus-visible,
 .wp-shell {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 100%;
   padding: 12px 14px 20px;
   gap: 8px;
@@ -279,6 +282,9 @@ input:focus-visible,
 .wp-tabs {
   display: flex;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
   border-bottom: 1px solid var(--wp-border);
 }
 
@@ -292,6 +298,8 @@ input:focus-visible,
   color: var(--wp-ink-3);
   font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   transition: color 0.14s ease, border-color 0.14s ease;
@@ -322,6 +330,8 @@ input:focus-visible,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   padding: 4px 8px;
   border-radius: 8px;
   background: var(--wp-surface-soft);
@@ -376,6 +386,8 @@ input:focus-visible,
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   padding: 4px 2px 2px;
 }
@@ -469,6 +481,9 @@ input:focus-visible,
 
 /* Pixel Cloud-Squad Canvas */
 .wp-canvas-frame {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: 10px;
   background: var(--wp-sky);
   border: 1px solid color-mix(in srgb, var(--wp-border) 65%, transparent);
@@ -692,6 +707,8 @@ input:focus-visible,
 .wp-stage-timeline {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   padding-top: 8px;
   border-top: 1px solid var(--wp-border);
 }
@@ -947,6 +964,8 @@ input:focus-visible,
 .wp-stack {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   gap: 10px;
 }
 
