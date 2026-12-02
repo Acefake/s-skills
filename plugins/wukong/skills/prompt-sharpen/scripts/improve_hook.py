@@ -4,9 +4,10 @@
 Ported from severity1/claude-code-prompt-improver (MIT, see LICENSE-prompt-improver).
 Two events, both read the hook payload from stdin and print one JSON object:
 
-- UserPromptSubmit: attach the evaluation note. Prompts starting with ``*``,
-  ``#`` or ``/``, harness-generated messages, confirmations such as "可以" or
-  "继续", and prompts of at most four characters are left alone.
+- UserPromptSubmit: classify the prompt into silent skips (``*``, ``#``, ``/``,
+  harness messages, confirmations, <=4 chars, or short pure factual/opinion
+  questions), a strong prompt-sharpen trigger for vague requests, or a compact
+  evaluation note (full once per session, self-contained short thereafter).
 - PreToolUse (Bash): remind the model to run long-lived commands in the background.
 
 The hook only adds context. It never rewrites a prompt, blocks a tool call, or
@@ -54,27 +55,65 @@ LONG_RUNNING = re.compile(
 )
 
 EVALUATION = (
-    "提示词评估：结合对话判断是否有关键缺口——存在多个合理解释且会明显改变结果，"
-    "或缺少的目标、作用对象、范围、约束、验收影响实现且上下文补不上。"
-    "需求短、没文件名不算缺口；只说了动作也不等于信息足够。"
-    "有缺口或用户要求澄清、优化提示词时，加载 wukong:prompt-sharpen（因缺口加载先点明缺口，不虚构）。"
-    "信息足够、事实问答或对既定方案的确认直接执行；"
-    "bug 走 debug、新功能走 spec，收拢、精简、重构已有代码走 code-style，不重复澄清。"
-    "要改代码的任务，先加载对口技能，再读文件、跑命令。"
+    "提示词评估：结合对话判断是否存在影响结果的关键缺口（目标、作用对象、范围、约束、验收缺一且上下文补不上，"
+    "或存在多个合理解释）。需求短、没文件名不算缺口；只说了动作也不等于信息足够。"
+    "有缺口或用户要求优化提示词时，先加载 wukong:prompt-sharpen 澄清并亮明补全后的意图，再转入对口技能"
+    "（bug→debug、新功能→spec、精简重构→code-style）。信息足够直接先加载对口技能再读文件、跑命令。"
 )
-# 同一会话第二条起只附这一句：完整说明已在上下文里，每条重复会让长会话多出几千 token。
-EVALUATION_SHORT = "提示词评估同上：有关键缺口先点明再加载 wukong:prompt-sharpen；信息足够就先加载对口技能再动手。"
+EVALUATION_VAGUE = (
+    "提示词优化（强触发）：本条需求表述较笼统且缺少具体锚点。"
+    "若结合当前对话上下文目标与范围已明确，则直接转入对口技能；"
+    "否则立即加载 wukong:prompt-sharpen（即使后续走 spec/debug/code-style 也先完成目标与范围澄清）："
+    "先速读项目补背景；有方向分叉用提问工具给 1-3 个带推荐项的具体选择，"
+    "无需提问则动手前先用 2-4 行亮明「已补全需求」（目标/范围/验收）再执行。"
+)
+# 同一会话第二条起附这条自包含短提醒（不依赖“同上”，压缩或跨轮裁剪后仍独立生效）。
+EVALUATION_SHORT = "提示词评估：目标或范围有关键缺口先加载 wukong:prompt-sharpen；信息足够先加载对口技能再动手。"
 SESSION_SEEN_DAYS = 7
-USER_NOTICE = "[wukong] prompt-sharpen：需求可能不够具体，已提醒先澄清"
+USER_NOTICE = "[wukong] prompt-sharpen：检测到需求较笼统，已提醒先澄清或补全意图"
 
-# 只决定要不要给用户显示一行提示，不改给模型的评估说明（它保持定长）；判断很粗，模型照常自己评估。
-VAGUE_MAX = 30
+CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
+
+# 粗判笼统需求：字数单位不多、含泛化动作词、无具体锚点；纯事实/意见问句不算，带动作请求的礼貌问句算。
+VAGUE_MAX = 45
 VAGUE_VERBS = re.compile(
-    r"优化|改进|完善|调整|处理|整理|重构|美化|提升|改善|看看|看一下|改一下|改改|弄一下|搞一下|搞定|弄好|做个|加个|弄个|好看点|更好"
-    r"|\b(improve|optimi[sz]e|refactor|clean\s*up|polish|make\s+it\s+better|fix\s+it)\b",
+    r"优化|改进|完善|调整|处理|整理|重构|美化|提升|改善|升级|重写|重新设计"
+    r"|看看|看一下|改一下|改改|弄一下|搞一下|搞定|弄好|做个|做一个|加个|加一个|弄个|修一下|修修"
+    r"|好看点|顺手点|好用点|更好|不太好用|不好用"
+    r"|\b(improve|optimi[sz]e|refactor|redesign|rework|enhance|clean\s*up|polish|make\s+it\s+better|fix\s+it)\b",
     re.IGNORECASE,
 )
 QUESTION = re.compile(r"(吗|么|呢|[?？])[。.!！~～\s]*$")
+PURE_QUESTION_MAX = 30
+PURE_QUESTION_CUES = re.compile(
+    r"怎么用|怎么配|怎么装|怎么安装|是什么|为什么|为啥|哪一种|哪种|建议哪种|推荐哪种"
+    r"|有什么区别|啥区别|对不对|行不行|好不好|可以吗|可以么|好了吗|触发了吗|成功了吗|生效了吗"
+)
+EN_QUESTION_START = re.compile(
+    r"^\s*(?:how|why|what|which|when|where|does|do|is|are|can\s+you\s+explain|could\s+you\s+explain)\b",
+    re.IGNORECASE,
+)
+NON_ACTION_QUESTION = re.compile(
+    r"^\s*(?:为什么|为啥|怎么会|难道|是不是|有没有)"
+    r"|(?:怎么用|怎么配|怎么装|怎么安装|是什么|有什么区别|啥区别)"
+    r"|(?:了吗|了没|对不对|是不是|掉了)[?？。.\s]*$"
+)
+IMPERATIVE_ACTION_START = re.compile(
+    r"^\s*(?:帮我|给我|麻烦|请)?(?:修一下|修修|排查|查一下|看看|看一下|改一下|改改|做个|做一个|加个|加一个|弄一下|搞一下"
+    r"|(?:优化|重构|处理|整理|美化|完善|升级|重写|重新设计)一下)"
+    r"|^\s*(?:帮我|给我|麻烦|请)(?:优化|重构|处理|整理|美化|完善|升级|重写|重新设计)"
+)
+POLITE_ZH_ACTION = re.compile(
+    r"(?:可以|能否|能不能|能|帮我|给我|麻烦|请)\s*(?:你)?\s*(?:把|将)[^，。！？；\n]{1,24}"
+    r"(?:改|优化|修|加|删|重构|调整|升级|整理|美化|完善|重写|合并|推|测|弄|搞|做|提升|改善)"
+    r"|(?:可以|能否|能不能|帮我|给我|麻烦|请)\s*(?:你)?\s*"
+    r"(?:改一下|改改|优化|重构|调整|升级|整理|美化|完善|重写|修一下|修修|弄一下|搞一下|做个|做一个|加个|加一个|提升|改善)"
+)
+POLITE_EN_ACTION = re.compile(
+    r"\b(?:can|could|would|please)\s+(?:you\s+)?(?:please\s+)?"
+    r"(?:improve|optimi[sz]e|refactor|redesign|rework|enhance|clean\s*up|polish|fix|update|rewrite)\b",
+    re.IGNORECASE,
+)
 CONCRETE_ANCHORS = re.compile(
     r"`[^`]+`"
     r"|[\w-]+\.[A-Za-z][A-Za-z0-9]{0,5}\b"
@@ -84,7 +123,7 @@ CONCRETE_ANCHORS = re.compile(
     r"|\b\w+_\w+"
     r"|[「」“”\"']"
     r"|\d"
-    r"|\b[A-Z]{2,}\b",
+    r"|\b(?!(?:UI|UX|API|CSS|HTML|SQL|DOM|SSR|SEO|CLI|SDK|PR|AI|DB|QA|OS|ID)\b)[A-Z]{2,}\b",
 )
 MAX_LOG_ENTRIES = 50
 LOG_TRIM_THRESHOLD = 80
@@ -283,6 +322,33 @@ def first_evaluation_in_session(session_id, directory=None):
         return True
 
 
+def _text_units(prompt):
+    """按汉字 1 单位、英文/ASCII 每 4 字符 1 单位折算长度，避免英文短句被过早截断。"""
+    compact = "".join(prompt.split())
+    cjk = len(CJK_RE.findall(compact))
+    return cjk + (len(compact) - cjk + 3) // 4
+
+
+def is_action_request(prompt):
+    """判断提示词是否包含明确的动手/排查请求（区分于“优化提示词怎么用”“为什么把…去掉了”“…触发了吗”等事实/状态问句）。"""
+    if NON_ACTION_QUESTION.search(prompt):
+        return False
+    if IMPERATIVE_ACTION_START.search(prompt) or POLITE_EN_ACTION.search(prompt):
+        return True
+    return bool(POLITE_ZH_ACTION.search(prompt))
+
+
+def is_pure_question(prompt):
+    """
+    判断是否为简短的纯事实/意见/状态问句（不含明确改动或排查请求），避免日常追问产生狼来了噪音
+    @param prompt 已剥掉宿主包装的用户原话
+    @returns 是否应静默跳过
+    """
+    if _text_units(prompt) > PURE_QUESTION_MAX or is_action_request(prompt):
+        return False
+    return bool(QUESTION.search(prompt) or PURE_QUESTION_CUES.search(prompt) or EN_QUESTION_START.search(prompt))
+
+
 def classify_evaluation(data):
     """Return (evaluation_text, outcome_reason) for a user prompt payload."""
     prompt = extract_user_prompt(data.get("prompt", ""))
@@ -297,6 +363,10 @@ def classify_evaluation(data):
     compact = "".join(prompt.split())
     if len(compact) <= SHORT_LIMIT:
         return "", "skipped:short"
+    if is_pure_question(prompt):
+        return "", "skipped:question"
+    if looks_vague(prompt):
+        return EVALUATION_VAGUE, "injected:vague"
     if not first_evaluation_in_session(data.get("session_id")):
         return EVALUATION_SHORT, "injected:short"
     return EVALUATION, "injected"
@@ -304,12 +374,13 @@ def classify_evaluation(data):
 
 def looks_vague(prompt):
     """
-    粗判一条提示词是否笼统：很短、只有泛化动作、没有任何具体锚点；问句不算
+    粗判一条提示词是否笼统：不太长、含泛化动作、无具体锚点；纯问句不算，带明确改动动作的礼貌问句算
     @param prompt 已剥掉宿主包装的用户原话
-    @returns 是否值得给用户显示一行澄清提示
+    @returns 是否命中笼统需求（触发强评估指令与界面提示）
     """
-    compact = "".join(prompt.split())
-    if len(compact) > VAGUE_MAX or QUESTION.search(prompt) or CONCRETE_ANCHORS.search(prompt):
+    if _text_units(prompt) > VAGUE_MAX or CONCRETE_ANCHORS.search(prompt):
+        return False
+    if (QUESTION.search(prompt) or PURE_QUESTION_CUES.search(prompt) or EN_QUESTION_START.search(prompt)) and not is_action_request(prompt):
         return False
     return bool(VAGUE_VERBS.search(prompt))
 
@@ -366,8 +437,7 @@ def main(argv=None):
             text = ""
         if text:
             payload = {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
-            if (event == "UserPromptSubmit" and notice_enabled()
-                    and looks_vague(extract_user_prompt(data.get("prompt", "")))):
+            if event == "UserPromptSubmit" and notice_enabled() and outcome == "injected:vague":
                 payload["systemMessage"] = USER_NOTICE
             print(json.dumps(payload), flush=True)
         if event == "UserPromptSubmit" and outcome:

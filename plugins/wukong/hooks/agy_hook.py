@@ -7,10 +7,11 @@ blocked or broken.
 - SessionStart: throttled background git pull (at most once per
   ``WUKONG_AUTO_UPDATE_INTERVAL`` seconds, default 24h, only on a clean named
   branch; ``WUKONG_AUTO_UPDATE=0`` disables) plus local journal entry.
-- PreInvocation: evaluates ``lastUserInput`` with ``improve_hook.evaluate_prompt``
+- PreInvocation: evaluates ``lastUserInput`` with ``improve_hook.classify_evaluation``
   once per distinct user turn per conversation (deduplicated so multi-step tool
-  loops and background wakeups do not repeat), injecting a ``systemMessage``
-  step when applicable, and records the prompt to the local journal.
+  loops and background wakeups do not repeat, and throttled per conversationId
+  for routine concrete prompts), injecting a ``systemMessage`` step when
+  applicable, and records the prompt to the local journal.
 """
 import hashlib
 import json
@@ -244,8 +245,8 @@ def handle_pre_invocation(data, state_file=None):
     if not _claim_user_turn(conv_id, raw_input, path=state_file):
         return {}, False, None
     if improve_hook:
-        # injectSteps 是否留在后续轮次的上下文里未验证，不传会话 id，每轮都给完整说明。
-        text, outcome = improve_hook.classify_evaluation({"prompt": raw_input})
+        # 传 conversationId 复用同会话首条完整、后续精简的节流策略；笼统需求仍每次强触发。
+        text, outcome = improve_hook.classify_evaluation({"prompt": raw_input, "session_id": conv_id})
     else:
         text, outcome = "", "skipped:missing_hook"
     if text:

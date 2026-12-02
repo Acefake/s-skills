@@ -354,7 +354,7 @@ class AgyPluginCompatTest(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, proc.stderr.decode('utf-8', 'replace'))
                 return json.loads(proc.stdout.decode('utf-8'))
 
-            # First invocation of a vague turn injects systemMessage without metadata
+            # First invocation of a vague turn injects strong trigger systemMessage without metadata
             # (Antigravity drops injectSteps when metadata.user_markdown is attached).
             turn1 = {
                 'hookEventName': 'PreInvocation',
@@ -365,6 +365,7 @@ class AgyPluginCompatTest(unittest.TestCase):
             out1 = run_pre(turn1)
             steps = out1.get('injectSteps') or []
             self.assertEqual(len(steps), 1)
+            self.assertIn('强触发', steps[0]['systemMessage']['systemMessage'])
             self.assertIn('wukong:prompt-sharpen', steps[0]['systemMessage']['systemMessage'])
             self.assertNotIn('metadata', steps[0])
             self.assertNotIn('metadata', steps[0]['systemMessage'])
@@ -373,7 +374,7 @@ class AgyPluginCompatTest(unittest.TestCase):
             turn1_step2 = dict(turn1, invocationNum=2)
             self.assertEqual(run_pre(turn1_step2), {})
 
-            # Short/confirmation turn stays silent.
+            # Short/confirmation and pure-question turns stay silent.
             turn2 = {
                 'hookEventName': 'PreInvocation',
                 'conversationId': 'conv-1',
@@ -381,31 +382,77 @@ class AgyPluginCompatTest(unittest.TestCase):
                 'lastUserInput': '继续<runtime_info>y</runtime_info>',
             }
             self.assertEqual(run_pre(turn2), {})
+            turn2_q = {
+                'hookEventName': 'PreInvocation',
+                'conversationId': 'conv-1',
+                'invocationNum': 0,
+                'lastUserInput': '后续怎么用',
+            }
+            self.assertEqual(run_pre(turn2_q), {})
 
-            # New substantive turn injects again without metadata regardless of WUKONG_HOOK_NOTICE.
+            # Concrete turns throttle within the same conversationId: first full, second short.
             turn3 = {
                 'hookEventName': 'PreInvocation',
                 'conversationId': 'conv-1',
                 'invocationNum': 0,
-                'lastUserInput': '帮我优化一下首页加载速度',
+                'lastUserInput': '给 src/login.tsx 加个记住密码的选项',
+            }
+            out3 = run_pre(turn3)
+            self.assertTrue(out3['injectSteps'][0]['systemMessage']['systemMessage'].startswith('提示词评估：结合对话'))
+
+            turn4 = {
+                'hookEventName': 'PreInvocation',
+                'conversationId': 'conv-1',
+                'invocationNum': 0,
+                'lastUserInput': '再给 src/login.tsx 的密码框补上显示隐藏按钮',
             }
             quiet_env = dict(env, WUKONG_HOOK_NOTICE='0')
-            proc3 = subprocess.run(
+            proc4 = subprocess.run(
                 [sys.executable, '-I', str(HOOKS / 'agy_hook.py')],
-                input=json.dumps(turn3).encode('utf-8'),
+                input=json.dumps(turn4).encode('utf-8'),
                 capture_output=True, timeout=20, env=quiet_env,
             )
-            self.assertEqual(proc3.returncode, 0)
-            out3 = json.loads(proc3.stdout.decode('utf-8'))
-            self.assertIn('wukong:prompt-sharpen', out3['injectSteps'][0]['systemMessage']['systemMessage'])
-            self.assertNotIn('metadata', out3['injectSteps'][0])
-            self.assertNotIn('metadata', out3['injectSteps'][0]['systemMessage'])
+            self.assertEqual(proc4.returncode, 0)
+            out4 = json.loads(proc4.stdout.decode('utf-8'))
+            self.assertTrue(out4['injectSteps'][0]['systemMessage']['systemMessage'].startswith('提示词评估：目标或范围'))
+            self.assertNotIn('metadata', out4['injectSteps'][0])
+            self.assertNotIn('metadata', out4['injectSteps'][0]['systemMessage'])
+
+            # Vague turn after concrete throttling still gets strong trigger.
+            turn5 = {
+                'hookEventName': 'PreInvocation',
+                'conversationId': 'conv-1',
+                'invocationNum': 0,
+                'lastUserInput': '重构一下 API',
+            }
+            out5 = run_pre(turn5)
+            self.assertIn('强触发', out5['injectSteps'][0]['systemMessage']['systemMessage'])
+
+            # Distinct conversationId starts fresh with full evaluation; empty conversationId never throttles.
+            turn6 = {
+                'hookEventName': 'PreInvocation',
+                'conversationId': 'conv-2',
+                'invocationNum': 0,
+                'lastUserInput': '给 src/auth.ts 补上刷新令牌测试',
+            }
+            out6 = run_pre(turn6)
+            self.assertTrue(out6['injectSteps'][0]['systemMessage']['systemMessage'].startswith('提示词评估：结合对话'))
+
+            turn_no_id = {
+                'hookEventName': 'PreInvocation',
+                'invocationNum': 0,
+                'lastUserInput': '给 src/auth.ts 补上刷新令牌测试',
+            }
+            self.assertTrue(run_pre(turn_no_id)['injectSteps'][0]['systemMessage']['systemMessage'].startswith('提示词评估：结合对话'))
+            self.assertTrue(run_pre(turn_no_id)['injectSteps'][0]['systemMessage']['systemMessage'].startswith('提示词评估：结合对话'))
 
             # Status log records once per turn (not repeated for deduped step 2) and --status prints it.
             log_file = Path(tmp) / 'prompt-hook-log.jsonl'
             rows = [json.loads(line) for line in log_file.read_text(encoding='utf-8').splitlines() if line.strip()]
-            # Antigravity 不按会话缩短：注入是否留在后续轮次未验证。
-            self.assertEqual([r['outcome'] for r in rows], ['injected', 'skipped:confirmation', 'injected'])
+            self.assertEqual([r['outcome'] for r in rows], [
+                'injected:vague', 'skipped:confirmation', 'skipped:question',
+                'injected', 'injected:short', 'injected:vague', 'injected', 'injected', 'injected',
+            ])
             self.assertTrue(all(r['via'] == 'agy_hook' for r in rows))
             status = subprocess.run(
                 [sys.executable, '-I', str(HOOKS / 'agy_hook.py'), '--status'],

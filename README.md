@@ -8,7 +8,7 @@
 
 <p align="center">先定规格、再拆计划、按步实现、审查收尾；排错讲证据，改动按档验证。<br />支持 Codex、Claude Code、Antigravity。</p>
 
-<p align="center">当前版本 1.0.43，共 <strong>39</strong> 个技能：20 个自动选用，19 个点名调用。</p>
+<p align="center">当前版本 1.0.44，共 <strong>40</strong> 个技能：21 个自动选用，19 个点名调用。</p>
 
 <p align="center">
   <a href="#安装">安装</a> ·
@@ -87,7 +87,7 @@ Codex 手动注册过钩子时，升级后运行 `python <插件目录>/skills/w
 |---|---|
 | 修 bug、报错、结果不对 | `debug` |
 | 做新功能、改行为 | `spec` → `write-plan` |
-| 按计划落地、隔离 worktree、并行 | `run-plan` / `wukong-swarm` |
+| 按计划落地、隔离 worktree、并行 | `run-plan` / `git-worktree` / `wukong-swarm` |
 | 写完合并前独立验收 / 审 PR | `ask-review` / `wukong-review` |
 | 处理 PR 评审意见 | `fix-review` |
 | 提交、开 PR、分支收尾 | `commit-pr` |
@@ -142,7 +142,7 @@ Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写�
 | `handoff` | 点名 | 压缩目标、分支状态、已验证结论和踩坑为跨会话交接单 |
 | `wukong-swarm` | 点名 | 并行群体协作：Antigravity 用原生留言板，其余宿主用子代理与 worktree |
 
-### 开发主流程（15）
+### 开发主流程（16）
 
 | 技能 | 调用 | 用途 |
 |---|---|---|
@@ -150,7 +150,8 @@ Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写�
 | `project-memory` | 自动 | 建立并按 diff 增量维护项目架构、规范、决策与术语表 |
 | `spec` | 自动 | 动手前摸清意图、权衡方案并输出设计规格（含 4 条原则） |
 | `write-plan` | 自动 | 将确认的规格拆成每步可验证的实现计划（含 2 条原则） |
-| `run-plan` | 自动 | 按计划执行：主会话/子代理逐任务、worktree 隔离与循环检查（含 3 条原则） |
+| `run-plan` | 自动 | 按计划执行：主会话/子代理逐任务、并行分身与循环检查（含 3 条原则） |
+| `git-worktree` | 自动 | 按 `<项目名>-wt/<分类>/<名称>` 建删 worktree，并在默认临时 worktree 改代码前确认 |
 | `debug` | 自动 | 先复现、追根因、验假设再修 bug（含 4 条原则） |
 | `tdd` | 自动 | 有便宜稳定测试点时先写失败测试再实现 |
 | `test-strategy` | 自动 | 规划各层测试工具与范围（TS/React、Vue、Go、Java；含 1 条原则） |

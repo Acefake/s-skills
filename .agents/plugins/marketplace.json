@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "wukong",
-      "description": "wukong 的 39 个中文技能与内置可视化面板：做事原则、工作流程、界面设计、测试、代码规范、Word 文档，以及计划、调试、代码审查与 16-bit 像素分身协同面板。",
+      "description": "wukong 的 40 个中文技能与内置可视化面板：做事原则、工作流程、界面设计、测试、代码规范、Word 文档，以及计划、调试、代码审查与 16-bit 像素分身协同面板。",
       "source": {
         "source": "local",
         "path": "./plugins/wukong"

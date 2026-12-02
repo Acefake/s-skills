@@ -3,8 +3,8 @@
   "note": "contentSha256 covers every file in the plugin except the registered manifest JSON files. Bump version when it changes.",
   "plugins": {
     "wukong": {
-      "version": "1.0.43",
-      "contentSha256": "7e36e2fe688db3e330138e246f00dc417b24ce22f2f7528f0c28922f42f5da09"
+      "version": "1.0.44",
+      "contentSha256": "caf04c4d66a88a6a546b989836beef94f0d9c86029d3e52a55e5d0ed8b7da2da"
     }
   }
 }

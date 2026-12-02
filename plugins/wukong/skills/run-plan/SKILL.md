@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: "「按这份计划做」「执行实现计划」「派子智能体逐个做计划里的任务」「先开个 worktree 再做」「反复跑这个检查直到通过」「多个子代理会写同一个文件」「/swarm 并行跑一遍」。手上已有书面计划要执行完，或要隔离工作区、让并行子代理别共用文件、循环检查到通过时用。只是写脚本、加 lint、迁移调用方、拆步骤或让我少问几句，不用本技能。Use when executing an already written implementation plan, running an explicitly requested parallel swarm, (in this or a follow-up session, or task by task with subagents), isolating work in a git worktree, keeping parallel subagents off shared files, or looping a check until it passes. Not for one-off scripts, lint rules, API migrations, planning, or general autonomy requests."
+description: "「按这份计划做」「执行实现计划」「派子智能体逐个做计划里的任务」「反复跑这个检查直到通过」「多个子代理会写同一个文件」「/swarm 并行跑一遍」。手上已有书面计划要执行完，或要让并行子代理别共用文件、循环检查到通过时用。只是写脚本、加 lint、迁移调用方、拆步骤或让我少问几句，不用本技能。Use when executing an already written implementation plan, running an explicitly requested parallel swarm, (in this or a follow-up session, or task by task with subagents), keeping parallel subagents off shared files, or looping a check until it passes. Not for one-off scripts, lint rules, API migrations, planning, or general autonomy requests."
 ---
 
 本会话首次使用本库技能时，按[全局提示词自检](../wukong-init/references/daily-check.md)只读检查一次。
@@ -48,14 +48,13 @@ T3 Code 中先读 [T3 编排参考](../wukong-router/references/t3-code-tools.md
 
 ## 先隔离工作区
 
-功能或计划执行要和当前工作区隔开时用。核心顺序：先检测已有隔离，再用宿主原生工具，最后才回退到手工 `git worktree`，不和宿主对着干。
+功能或计划执行要和当前工作区隔开时，遵循 [git-worktree](../git-worktree/SKILL.md) 的目录布局、默认临时 worktree 确认与清理规范：
 
-1. **检测。** 比较 `git rev-parse --git-dir` 与 `--git-common-dir` 的真实路径。不同且不在子模块里（`git rev-parse --show-superproject-working-tree` 无输出）说明已在 worktree，直接去第 4 步，不再嵌套创建。建之前先确认用户要隔离，拒绝就就地工作。
-2. **原生工具优先。** 宿主有 `EnterWorktree`、`WorktreeCreate`、`/worktree` 或 `--worktree` 这类能力就用它，不要同时再跑 `git worktree add`，否则宿主看不见也管不了。
-3. **手工回退。** 目录按「用户指定 > 已有的 `.worktrees/` 或 `worktrees/` > 默认 `.worktrees/`」选。创建前用 `git check-ignore -q <目录>` 确认已被忽略；没忽略时优先写进本地 `.git/info/exclude`，仓库约定要求改 `.gitignore` 才改，且只在已授权提交时才提交。然后 `git worktree add <目录>/<分支名> -b <分支名>`。沙箱拒绝创建时说明原因，改为就地工作。
-4. **环境与基线，然后报告路径和结果。** 先复用已有依赖，确需安装才用仓库锁文件对应的包管理器。按 wukong-router 验证分档核验基线，第 0 档不跑测试；基线失败就报告并问是否继续，不通过清理来制造「干净」。
+1. **检查与默认 worktree 拦截。** 运行 `git worktree list --porcelain` 确认当前是否已在隔离 worktree 中。若位于 `~/.gemini/antigravity/worktrees/` 等工具自动生成的默认 worktree 且需要改代码，先按 `git-worktree` 的确认关卡询问用户是复用、新建 `<项目名>-wt/<分类>/<名称>`，还是明确授权就地修改。
+2. **创建与复用。** 统一建在主仓库同级目录 `<上级目录>/<项目名>-wt/<分类>/<名称>`（`<分类>` 取 `dev` / `doc` / `prod` 或 `release`），不建在仓库内部或工具默认临时目录；目标目录与分支已匹配时直接复用。若宿主原生工作区工具与该路径规则冲突，先向用户确认选用哪一种，不静默嵌套创建。
+3. **环境与基线。** 优先复用已有依赖，按 `wukong-router` 验证分档核验基线（第 0 档不跑测试），并报告目标 worktree 绝对路径、分支与基线结果。
 
-收尾清理 worktree 时：宿主创建的用宿主工具管，手工建的才用 git；归属不明、仍在使用或有未处理文件的保留并报告，不用 `reset --hard`、`git clean` 或强制删除。
+收尾清理 worktree 时：按本次任务授权执行，手工创建的用 `git worktree remove`，宿主创建的由宿主工具管理；归属不明、仍在使用或有未处理文件的保留并报告，不用 `reset --hard`、`git clean` 或强制删除。
 
 ## 并行群体作战
 

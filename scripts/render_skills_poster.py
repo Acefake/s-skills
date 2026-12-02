@@ -12,7 +12,7 @@ def named(n):
 PURPOSE = {
  'wukong-router':'拿不准时选技能','wukong-init':'初始化规则与模型','architect':'写码前定模块边界','worklog':'长任务逐条记决定',
  'handoff':'交接给下个会话','wukong-swarm':'群体并行协作','prompt-sharpen':'需求模糊先澄清','project-memory':'维护项目档案',
- 'spec':'新功能先定方案','write-plan':'拆成可验证步骤','run-plan':'按计划派子代理','debug':'先查根因再修','tdd':'先写失败测试',
+ 'spec':'新功能先定方案','write-plan':'拆成可验证步骤','run-plan':'按计划派子代理','git-worktree':'规范建删工作区','debug':'先查根因再修','tdd':'先写失败测试',
  'test-strategy':'定每层测什么','code-style':'规范与交付自审','deslop':'清本次 diff 代码腔','ask-review':'做完派评审核验',
  'fix-review':'核实后再改','wukong-review':'审 PR、分支、安全','commit-pr':'提交、开 PR、收尾','release':'打 tag 写发版说明',
  'how':'讲代码怎么运行','why':'查设计理由与取舍','refactor':'找浅模块出重构报告','archify':'画架构图、流程图','db-migration':'零停机数据库迁移',
@@ -22,7 +22,7 @@ PURPOSE = {
 }
 CARDS = [
  ('入口与协作','编排、长任务与群体','#4f6bed','入',[('入口与配置',['wukong-router','wukong-init']),('工作模式',['architect','worklog','handoff','wukong-swarm'])]),
- ('开发主流程','需求 → 执行 → 收尾','#1f9d55','</>',[('需求到执行',['prompt-sharpen','project-memory','spec','write-plan','run-plan']),
+ ('开发主流程','需求 → 执行 → 收尾','#1f9d55','</>',[('需求到执行',['prompt-sharpen','project-memory','spec','write-plan','run-plan','git-worktree']),
    ('调试、测试与质量',['debug','tdd','test-strategy','code-style','deslop']),('审查与收尾',['ask-review','fix-review','wukong-review','commit-pr','release'])]),
  ('理解与界面','读懂系统、动手操作','#e8710a','◎',[('理解与架构',['how','why','refactor','archify','db-migration']),('界面与真实操作',['impeccable','control-ui','control-cli','wukong-panel','mcp-builder','remotion'])]),
  ('测试、文档与维护','专项测试、写作、技能自身','#d93a6a','✎',[('专项测试',['e2e']),('文档与写作',['docx','tech-doc','wukong-proposal']),('技能维护',['author-skill','project-skills','reflect'])]),
@@ -128,4 +128,4 @@ code{{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--chipbg)
 <div class="legend"><div><i class="dot"></i>自动选用<i class="dot named"></i>点名调用</div><div>未配置模型块时显示 Claude Code 的宿主默认值</div></div>
 </div></body></html>'''
 out = ROOT / 'docs/architecture/wukong-skills-poster.html'
-out.write_text(page, encoding='utf-8'); print(out, auto)
+out.write_text(page, encoding='utf-8', newline='\n'); print(out, auto)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>wukong 技能全景 · 1.0.43</title>
+<title>wukong 技能全景 · 1.0.44</title>
 <style>
 
 *{box-sizing:border-box}
@@ -71,8 +71,8 @@ a{color:inherit}
 </head>
 <body>
 <main class="sheet">
-<h1>wukong 技能全景：一句话怎么走到技能，39 个技能各干什么</h1>
-<p class="intro">支持 Codex / Claude Code / Antigravity · 版本 1.0.43 · 20 个自动选用 / 19 个点名调用 · 先按任务匹配，必要时展开流程。</p>
+<h1>wukong 技能全景：一句话怎么走到技能，40 个技能各干什么</h1>
+<p class="intro">支持 Codex / Claude Code / Antigravity · 版本 1.0.44 · 21 个自动选用 / 19 个点名调用 · 先按任务匹配，必要时展开流程。</p>
 
 <h2 class="section-title">一、从任务到技能</h2>
 <section class="route-grid">
@@ -118,13 +118,14 @@ a{color:inherit}
 <a class="skill-card mode explicit" data-skill="wukong-swarm" data-policy="explicit" href="../../plugins/wukong/skills/wukong-swarm/SKILL.md"><div class="card-title"><strong>wukong-swarm</strong><span class="policy">点名 / 授权派发</span></div><p class="when"><b>何时：</b>/wukong-swarm / 悟空群策 / 拉一群智能体并行干</p><p class="purpose"><b>作用：</b>并行群体作战协调者：Antigravity 用原生留言板派工与校验，其他宿主改用子代理与独立 worktree 并行协作。</p></a>
 </section>
 <section class="panel">
-<header><h2>③ 🛠️ 开发主流程<small>15 个</small></h2><p>按任务需要选用，不代表必须整列执行。</p></header>
+<header><h2>③ 🛠️ 开发主流程<small>16 个</small></h2><p>按任务需要选用，不代表必须整列执行。</p></header>
 <h3>需求到执行</h3>
 <a class="skill-card flow auto" data-skill="prompt-sharpen" data-policy="auto" href="../../plugins/wukong/skills/prompt-sharpen/SKILL.md"><div class="card-title"><strong>prompt-sharpen</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>需求太模糊 / 优化提示词</p><p class="purpose"><b>作用：</b>目标、范围、约束或验收有关键缺口时，先读项目记录和代码自行补齐，必要时才提问并改写请求；已经清楚就跳过。</p></a>
 <a class="skill-card flow auto" data-skill="project-memory" data-policy="auto" href="../../plugins/wukong/skills/project-memory/SKILL.md"><div class="card-title"><strong>project-memory</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>建项目档案 / 同步项目记录 / 架构文档过期了</p><p class="purpose"><b>作用：</b>init 先确认再建档，sync 按 diff 只改受影响的部分，check 只读报告；沿用已有记录位置。</p></a>
 <a class="skill-card flow auto" data-skill="spec" data-policy="auto" href="../../plugins/wukong/skills/spec/SKILL.md"><div class="card-title"><strong>spec</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>做个新功能 / 改一下行为 / 先把方案想清楚</p><p class="purpose"><b>作用：</b>动手前摸清意图、需求和设计，取舍范围，必要时重新设计这一层；含 4 条原则。</p></a>
 <a class="skill-card flow auto" data-skill="write-plan" data-policy="auto" href="../../plugins/wukong/skills/write-plan/SKILL.md"><div class="card-title"><strong>write-plan</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>写个实现计划 / 拆成小步</p><p class="purpose"><b>作用：</b>已有规格的多步任务或迁移，先拆成每步都能验证的计划；含 2 条原则。</p></a>
-<a class="skill-card flow auto" data-skill="run-plan" data-policy="auto" href="../../plugins/wukong/skills/run-plan/SKILL.md"><div class="card-title"><strong>run-plan</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>按这份计划做 / 先开个 worktree / 反复检查直到通过 / /swarm 并行跑一遍</p><p class="purpose"><b>作用：</b>主会话或子代理逐任务执行，隔离工作区，避免并行子代理共用文件，循环检查直到通过；点名 swarm 时按 Antigravity 原生群体协调者并行派工；含 3 条原则。</p></a>
+<a class="skill-card flow auto" data-skill="run-plan" data-policy="auto" href="../../plugins/wukong/skills/run-plan/SKILL.md"><div class="card-title"><strong>run-plan</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>按这份计划做 / 反复检查直到通过 / /swarm 并行跑一遍</p><p class="purpose"><b>作用：</b>主会话或子代理逐任务执行，避免并行子代理共用文件，循环检查直到通过；点名 swarm 时按 Antigravity 原生群体协调者并行派工；含 3 条原则。</p></a>
+<a class="skill-card flow auto" data-skill="git-worktree" data-policy="auto" href="../../plugins/wukong/skills/git-worktree/SKILL.md"><div class="card-title"><strong>git-worktree</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>先开个 worktree / 隔离工作区 / 默认 worktree 改代码</p><p class="purpose"><b>作用：</b>统一在主仓库同级 &lt;项目名&gt;-wt/&lt;分类&gt;/&lt;名称&gt; 下建删 worktree，并在工具默认临时 worktree 改代码前先向用户确认。</p></a>
 <h3>调试、测试与质量</h3>
 <a class="skill-card flow auto" data-skill="debug" data-policy="auto" href="../../plugins/wukong/skills/debug/SKILL.md"><div class="card-title"><strong>debug</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>修 bug / 报错了 / 这个数字靠谱吗</p><p class="purpose"><b>作用：</b>先复现、查根因再改，可疑的测量数字也先核实；含 4 条原则。</p></a>
 <a class="skill-card flow auto" data-skill="tdd" data-policy="auto" href="../../plugins/wukong/skills/tdd/SKILL.md"><div class="card-title"><strong>tdd</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>先写失败测试 / 补个回归测试</p><p class="purpose"><b>作用：</b>有便宜的本地测试点就先写会失败的测试再修。路径贵或说不清就跳过。</p></a>
@@ -171,7 +172,7 @@ a{color:inherit}
 </div>
 </section>
 </div>
-<p class="footnote">共 39 个技能 · 2 个入口与配置 + 4 个工作模式 + 15 个开发主流程 + 18 个专项技能。<br>这是技能索引与调用路径示意，不是每轮必跑的流水线。文案等第 0 档只看 diff；代码改动先自审，第 2 档起或高风险改动再加只读独立评审。初始化、提交推送与清理分别遵循各自授权。</p>
+<p class="footnote">共 40 个技能 · 2 个入口与配置 + 4 个工作模式 + 16 个开发主流程 + 18 个专项技能。<br>这是技能索引与调用路径示意，不是每轮必跑的流水线。文案等第 0 档只看 diff；代码改动先自审，第 2 档起或高风险改动再加只读独立评审。初始化、提交推送与清理分别遵循各自授权。</p>
 </main>
 </body>
 </html>

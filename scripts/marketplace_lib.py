@@ -32,7 +32,7 @@ DOC_VERSION_REFS = {
 }
 
 EXPECTED_SKILL_COUNTS = {
-    "wukong": 39,
+    "wukong": 40,
 }
 
 # Skills removed from the repo over past releases. Active skills must not name them.

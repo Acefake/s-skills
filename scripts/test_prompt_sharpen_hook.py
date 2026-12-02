@@ -43,18 +43,28 @@ def bash_event(command):
 
 class PromptSharpenHookTest(unittest.TestCase):
     def test_prompt_gets_compact_evaluation_that_names_the_skill(self):
-        prompt = '把登录弄好一点'
-        out = run_hook(prompt_event(prompt))
+        # 具象需求走标准提示词评估
+        concrete = '给 src/login.tsx 加个记住密码的选项'
+        out = run_hook(prompt_event(concrete))
         self.assertEqual(out['hookEventName'], 'UserPromptSubmit')
         context = out['additionalContext']
         self.assertIn('wukong:prompt-sharpen', context)
-        self.assertNotIn(prompt, context)
+        self.assertNotIn(concrete, context)
         self.assertLess(len(context), 260)
         for criterion in ('目标', '范围', '约束', '验收', '没文件名不算缺口', '只说了动作'):
             self.assertIn(criterion, context)
 
+        # 笼统需求走强触发指令
+        vague = '把登录弄好一点'
+        vague_out = run_hook(prompt_event(vague))
+        vague_ctx = vague_out['additionalContext']
+        self.assertIn('强触发', vague_ctx)
+        self.assertIn('wukong:prompt-sharpen', vague_ctx)
+        self.assertIn('已补全需求', vague_ctx)
+        self.assertNotIn(vague, vague_ctx)
+
     def test_long_prompt_produces_fixed_size_context(self):
-        short_context = run_hook(prompt_event('改一下登录页'))['additionalContext']
+        short_context = run_hook(prompt_event('给 src/login.tsx 加个记住密码的选项'))['additionalContext']
         long_prompt = '甲' * 199 + '乙' + '丙' * 3000
         long_context = run_hook(prompt_event(long_prompt))['additionalContext']
         self.assertEqual(long_context, short_context)
@@ -92,11 +102,30 @@ class PromptSharpenHookTest(unittest.TestCase):
         self.assertIsNotNone(out_inline)
         self.assertIn('wukong:prompt-sharpen', out_inline['additionalContext'])
 
-    def test_confirmations_and_very_short_prompts_stay_silent(self):
-        for prompt in ('可以', '好的。', '继续', '按你说的做', 'OK', 'lgtm', '修一下', ' 嗯 '):
+    def test_confirmations_pure_questions_and_very_short_prompts_stay_silent(self):
+        for prompt in (
+            '可以', '好的。', '继续', '按你说的做', 'OK', 'lgtm', '修一下', ' 嗯 ',
+            '后续怎么用', '你更建议哪种？', '为什么会白屏？', '优化提示词的钩子都能正确触发了吗', '这个能优化一下吗？',
+            '为什么把首页优化去掉了？', '你刚才把登录页改一下了吗？', '为什么把登录页改了？', '把测试跑完后会推到远程吗？',
+            '优化提示词怎么用', '优化提示词是什么', '优化提示词的钩子怎么配？', '优化提示词的钩子好不好用？',
+            '重构和重写有什么区别？', '升级到新版本怎么装？', '处理超时为什么会报错？', '美化后的页面怎么看？',
+            'How do I configure this hook in Codex?', 'Can you explain how the optimize hook works',
+            'Why did the refactor step fail yesterday',
+        ):
             self.assertIsNone(run_hook(prompt_event(prompt)), prompt)
-        for prompt in ('可以把登录改一下吗', '修一下登录页', '继续优化首页性能'):
-            self.assertIsNotNone(run_hook(prompt_event(prompt)), prompt)
+        for prompt in (
+            '可以把登录改一下吗', '可以把登录弄好一点吗', '能把登录页弄一下吗？',
+            '可以优化一下登录页吗？', '能不能重构一下登录模块？',
+            '修一下登录页', '继续优化首页性能', '修一下为什么白屏', '看看登录页为什么慢',
+            'Can you refactor the login page?', 'Could you improve the UI?', 'Can you fix it?',
+        ):
+            out = run_hook(prompt_event(prompt))
+            self.assertIsNotNone(out, prompt)
+            self.assertIn('强触发', out['additionalContext'], prompt)
+        for prompt in ('排查一下为什么登录失败', '帮我查一下为什么白屏'):
+            out = run_hook(prompt_event(prompt))
+            self.assertIsNotNone(out, prompt)
+            self.assertIn('wukong:prompt-sharpen', out['additionalContext'], prompt)
 
     def test_long_running_bash_gets_background_reminder(self):
         for command in ('npm run dev', 'pnpm start', 'tail -f app.log', 'vite', 'python -m http.server'):
@@ -120,20 +149,27 @@ class PromptSharpenHookTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, WUKONG_HOME=tmp, WUKONG_JOURNAL='0', WUKONG_HOOK_LOG='0')
             env.pop('WUKONG_HOOK_NOTICE', None)
-            for prompt in ('帮我把性能优化一下', '把登录页改一下', 'make it better please'):
+            for prompt in (
+                '帮我把性能优化一下', '把登录页改一下', 'make it better please',
+                '可以把登录改一下吗', '优化提示词的钩子总觉得不太好用',
+                '重构一下 API', '把 UI 美化一下', '优化一下 SQL',
+            ):
                 out = run_hook_raw(prompt_event(prompt), env=env)
-                self.assertIn('需求可能不够具体', out.get('systemMessage', ''), prompt)
+                self.assertIn('需求较笼统', out.get('systemMessage', ''), prompt)
+                self.assertIn('强触发', out['hookSpecificOutput']['additionalContext'], prompt)
             for prompt in (
                 '把 README 里的版本号从 1.0.30 改成 1.0.31',
                 '优化 `parseDate` 的报错信息',
                 '按推荐的改，误报也一起修',
                 '给 src/login.tsx 加个记住密码的选项',
-                '优化提示词的钩子都能正确触发了吗',
-                '这个能优化一下吗？',
+                '我想了解下提示词优化的钩子和全局规则里的技能路由到底有什么区别',
+                '这个优化提示词的功能如果我不喜欢，请问应该去哪里把它关掉或者怎么配置',
             ):
                 out = run_hook_raw(prompt_event(prompt), env=env)
                 self.assertNotIn('systemMessage', out, prompt)
                 self.assertIn('wukong:prompt-sharpen', out['hookSpecificOutput']['additionalContext'], prompt)
+            for prompt in ('优化提示词的钩子都能正确触发了吗', '这个能优化一下吗？', '后续怎么用'):
+                self.assertIsNone(run_hook_raw(prompt_event(prompt), env=env), prompt)
 
     def test_short_commands_and_other_tools_stay_silent(self):
         self.assertIsNone(run_hook(bash_event('ls -la')))
@@ -187,26 +223,28 @@ class PromptSharpenHookTest(unittest.TestCase):
             self.assertIsNone(run_hook_raw(prompt_event('继续'), env=env))
             self.assertIsNone(run_hook_raw(prompt_event('提交'), env=env))
             self.assertIsNone(run_hook_raw(prompt_event('*直接做'), env=env))
+            self.assertIsNone(run_hook_raw(prompt_event('后续怎么用'), env=env))
 
             log_file = Path(tmp) / 'prompt-hook-log.jsonl'
             rows = [json.loads(line) for line in log_file.read_text(encoding='utf-8').splitlines() if line.strip()]
             self.assertEqual([r['outcome'] for r in rows], [
-                'injected', 'injected', 'skipped:confirmation', 'skipped:short', 'skipped:prefix',
+                'injected:vague', 'injected:vague', 'skipped:confirmation', 'skipped:short',
+                'skipped:prefix', 'skipped:question',
             ])
             for row in rows:
                 self.assertNotIn('把登录页改一下', json.dumps(row, ensure_ascii=False))
 
             # --status prints readable summary.
             status = subprocess.run(
-                [sys.executable, '-I', str(HOOK), '--status', '--limit', '5'],
+                [sys.executable, '-I', str(HOOK), '--status', '--limit', '6'],
                 capture_output=True, timeout=20, env=env,
             )
             self.assertEqual(status.returncode, 0, status.stderr.decode('utf-8', 'replace'))
             text = status.stdout.decode('utf-8')
             self.assertIn('prompt-sharpen 钩子状态', text)
             self.assertIn('状态日志：开启', text)
-            self.assertIn('injected', text)
-            self.assertIn('skipped:prefix', text)
+            self.assertIn('injected:vague', text)
+            self.assertIn('skipped:question', text)
 
     def test_full_note_once_per_session_then_short(self):
         import importlib.util
@@ -214,16 +252,21 @@ class PromptSharpenHookTest(unittest.TestCase):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {'WUKONG_HOME': tmp}):
-            event = lambda sid, text='把登录页的报错提示改清楚一点': {'prompt': text, 'session_id': sid}
+            event = lambda sid, text='把 src/login.tsx 的报错提示改清楚一点': {'prompt': text, 'session_id': sid}
             self.assertEqual(mod.classify_evaluation(event('s1')), (mod.EVALUATION, 'injected'))
             self.assertEqual(mod.classify_evaluation(event('s1')), (mod.EVALUATION_SHORT, 'injected:short'))
+            # 同会话第二条之后遇到笼统需求仍给强触发指令。
+            self.assertEqual(mod.classify_evaluation(event('s1', '帮我把登录页优化一下')),
+                             (mod.EVALUATION_VAGUE, 'injected:vague'))
             self.assertEqual(mod.classify_evaluation(event('s2'))[1], 'injected')
-            # 跳过的消息不占用"第一次"。
+            # 跳过的消息和笼统强触发均不占用具象消息的"第一次"。
             self.assertEqual(mod.classify_evaluation(event('s3', '继续'))[1], 'skipped:confirmation')
+            self.assertEqual(mod.classify_evaluation(event('s3', '后续怎么用'))[1], 'skipped:question')
+            self.assertEqual(mod.classify_evaluation(event('s3', '把登录页改一下'))[1], 'injected:vague')
             self.assertEqual(mod.classify_evaluation(event('s3'))[1], 'injected')
-            # 没有会话 id 时每条都给完整说明。
-            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点'})[1], 'injected')
-            self.assertEqual(mod.classify_evaluation({'prompt': '把登录页的报错提示改清楚一点'})[1], 'injected')
+            # 没有会话 id 时每条具象消息都给完整说明。
+            self.assertEqual(mod.classify_evaluation({'prompt': '把 src/login.tsx 的报错提示改清楚一点'})[1], 'injected')
+            self.assertEqual(mod.classify_evaluation({'prompt': '把 src/login.tsx 的报错提示改清楚一点'})[1], 'injected')
             # id 取哈希做文件名：奇怪的 id 不会逃出目录，`.`、`..` 也不会撞上已有目录。
             for odd in ('../../etc/x', '.', '..'):
                 self.assertTrue(mod.first_evaluation_in_session(odd), odd)
@@ -249,12 +292,13 @@ class PromptSharpenHookTest(unittest.TestCase):
     def test_hook_process_sends_full_then_short_and_compact_resets(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, WUKONG_HOME=tmp, WUKONG_JOURNAL='0', WUKONG_HOOK_LOG='1', WUKONG_HOOK_NOTICE='0')
-            event = dict(prompt_event('把登录页的报错提示改清楚一点'), session_id='sess-e2e')
+            event = dict(prompt_event('把 src/login.tsx 的报错提示改清楚一点'), session_id='sess-e2e')
             texts = [run_hook_raw(event, env=env)['hookSpecificOutput']['additionalContext'] for _ in range(2)]
-            self.assertIn('提示词评估：', texts[0])
-            self.assertTrue(texts[1].startswith('提示词评估同上'))
+            self.assertIn('提示词评估：结合对话', texts[0])
+            self.assertTrue(texts[1].startswith('提示词评估：目标或范围'))
+            self.assertNotIn('同上', texts[1])
             check = ROOT / 'plugins/wukong/hooks/session_check.py'
-            for source, expected in (('resume', '提示词评估同上'), ('compact', '提示词评估：')):
+            for source, expected in (('resume', '提示词评估：目标或范围'), ('compact', '提示词评估：结合对话')):
                 subprocess.run([sys.executable, '-I', str(check)], capture_output=True, timeout=30, env=env,
                                input=json.dumps({'hook_event_name': 'SessionStart', 'source': source,
                                                  'session_id': 'sess-e2e'}).encode('utf-8'))
