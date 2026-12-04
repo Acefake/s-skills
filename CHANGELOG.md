@@ -2,6 +2,10 @@
 
 每个版本只列对使用者有影响的变化。细节见对应的 [GitHub Release](https://github.com/Acefake/s-skills/releases) 和提交历史。
 
+## 1.0.47
+
+- `prompt-sharpen` 与提示词评估钩子新增固定可见输出规则：无论是否向用户提问，澄清或补全完成后、动手或交棒前都先在回复开头展示精简的「优化后提示词」引用块（目标 / 范围 / 约束与假设 / 验收）。
+
 ## 1.0.46
 
 - 移除内置可视化伴侣面板 `wukong-panel`（含 `plugins/wukong/panel/`、三份 MCP 挂载清单与历史设计/计划文档），同步清理 `spec`、`debug`、`run-plan`、`ask-review`、`HOSTS.md` 及宿主参考中的面板联动说明；`wukong-panel` 记入 `RETIRED_SKILLS` 与 `RENAMES.md`。
