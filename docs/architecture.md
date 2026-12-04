@@ -2,9 +2,9 @@
 
 wukong 是一套由代理读取的技能和本地工具，不是独立运行的 Agent 服务。Codex、Claude Code、Antigravity 提供会话和执行能力；本仓库提供技能描述、任务流程、宿主适配和确定性的配置工具。
 
-当前版本 **1.0.45**，共 **40** 个技能：**21** 个可按描述自动选用，**19** 个保持显式调用。自动选用描述的是调用政策，不保证每轮必然触发。
+当前版本 **1.0.46**，共 **39** 个技能：**20** 个可按描述自动选用，**19** 个保持显式调用。自动选用描述的是调用政策，不保证每轮必然触发。
 
-[全景卡片图](architecture/wukong-panorama.html) · [组件关系图](architecture/wukong.html) · [安装与使用](../README.md)
+[全景卡片图](architecture/wukong-panorama.html) · [子代理编排图](architecture/wukong-agent-team.html) · [安装与使用](../README.md)
 
 ## 两张图各看什么
 
@@ -15,11 +15,11 @@ wukong 是一套由代理读取的技能和本地工具，不是独立运行的 
 | 入口与配置 | 2 | 路由、初始化（全局规则与角色子代理模型） |
 | 工作模式 | 4 | 架构先行、长任务决定记录、跨会话交接、并行群体作战 |
 | 开发主流程 | 16 | 需求澄清、项目记录、方案、计划、执行、worktree 隔离、调试、测试、代码规范、审查、提交和发版 |
-| 专项技能 | 18 | 理解架构、画图、数据库迁移、界面设计与操作、可视化面板、MCP、视频、端到端测试、Word、写作、技能维护 |
+| 专项技能 | 17 | 理解架构、画图、数据库迁移、界面设计与操作、MCP、视频、端到端测试、Word、写作、技能维护 |
 
 设计原则不单独成卡，正文放在所属技能的 `references/principles/` 下：`code-style` 11 条，`spec` 和 `debug` 各 4 条，`run-plan` 3 条，`write-plan` 2 条，`test-strategy` 1 条。
 
-**组件关系图**画的是逻辑职责，不是分别部署的服务。它的 [JSON 图源](architecture/wukong.architecture.json) 把每个节点的证据钉在提交 [a2c04b8](https://github.com/Acefake/s-skills/commit/a2c04b87c2dde4e57fa2fcaf26ec01d3be1d5a20)，可以追到具体文件和行号。
+**子代理编排图**（[wukong-agent-team.html](architecture/wukong-agent-team.html)）画的是端到端的派发与协作路径：从需求进入、按档路由、各角色子代理模型选择到自审、独立评审和授权后交付。
 
 ## 一、宿主、指令和技能各管一层
 
@@ -85,12 +85,4 @@ flowchart TD
 
 ## 四、维护两张图
 
-全景卡片图不随技能改动自动同步，也不参与 `check_marketplace.py` 检查。技能增删、调用政策或职责变化时手动更新：卡片数量、自动与显式的计数必须和 `plugins/wukong/skills/` 一致。
-
-组件关系图改 [JSON 图源](architecture/wukong.architecture.json)，再在 `plugins/wukong/skills/archify` 下运行：
-
-```text
-node bin/archify.mjs finalize architecture <repo>/docs/architecture/wukong.architecture.json <repo>/docs/architecture/wukong.html --repo-root <repo> --quality showcase --json
-```
-
-它依次跑 schema 校验、仓库证据校验、产物检查和浏览器检查，全部通过才算完成。改动证据所在的文件后，把 `meta.repository.revision` 换成新的提交并核对行号。
+全景卡片图（[wukong-panorama.html](architecture/wukong-panorama.html)）的技能卡片、调用政策与总数由 `check_marketplace.py` 校验，版本号随 `bump_plugin_version.py` 同步；技能增删、调用政策或职责变化时手动更新卡片与[子代理编排图](architecture/wukong-agent-team.html)中的计数，保证与 `plugins/wukong/skills/` 一致。

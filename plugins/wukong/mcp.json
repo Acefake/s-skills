@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "panel": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["${PLUGIN_ROOT}/panel/dist/server.mjs", "--data-dir=${PLUGIN_DATA}"]
-    }
-  }
-}

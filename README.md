@@ -8,7 +8,7 @@
 
 <p align="center">先定规格、再拆计划、按步实现、审查收尾；排错讲证据，改动按档验证。<br />支持 Codex、Claude Code、Antigravity。</p>
 
-<p align="center">当前版本 1.0.45，共 <strong>40</strong> 个技能：21 个自动选用，19 个点名调用。</p>
+<p align="center">当前版本 1.0.46，共 <strong>39</strong> 个技能：20 个自动选用，19 个点名调用。</p>
 
 <p align="center">
   <a href="#安装">安装</a> ·
@@ -53,14 +53,6 @@ agy plugin install ./plugins/wukong                                             
 ```
 
 启用后自动加载 `rules/AGENTS.md` 与 `hooks.json`。本机开发直接挂载仓库可运行 `powershell -NoProfile -File scripts/bootstrap.ps1`。
-
-**内置可视化面板（Wukong Panel）**
-
-`wukong` 内置 16-bit 像素可视化伴侣面板（[wukong-panel](plugins/wukong/skills/wukong-panel/SKILL.md)），支持 6 阶段进度、7 角色像素筋斗云协同动画、截图滑块对比与 P0/P1/P2 评审清单：
-
-- **Antigravity**：安装 `wukong` 后自动挂载 `mcp.json`，以原生右侧 `aux_pane` 侧边栏打开。
-- **Claude Code**：`/plugin install wukong@s-skills` 后通过根 `.mcp.json` 自动挂载本地 stdio MCP + `--web` 浏览器伴侣。
-- **Codex（CLI / IDE / Desktop）**：运行 `powershell -NoProfile -File plugins/wukong/panel/scripts/setup_codex.ps1` 自动配置 `~/.codex/config.toml`（带 `--web` 回环伴侣），重启后调用 `wukong_panel_open({ openBrowser: true })` 默认通过本机 Edge/Chrome `--app=` 弹出独立无边框小窗（不可用时回退默认浏览器）。
 
 > 安装或更新后请开新会话；各宿主入口差异见 [宿主适配](plugins/wukong/HOSTS.md)。
 
@@ -151,7 +143,7 @@ Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写�
 | `spec` | 自动 | 动手前摸清意图、权衡方案并输出设计规格（含 4 条原则） |
 | `write-plan` | 自动 | 将确认的规格拆成每步可验证的实现计划（含 2 条原则） |
 | `run-plan` | 自动 | 按计划执行：主会话/子代理逐任务、并行分身与循环检查（含 3 条原则） |
-| `git-worktree` | 自动 | 按 `<项目名>-wt/<分类>/<名称>` 建删 worktree，并在默认临时 worktree 改代码前确认 |
+| `git-worktree` | 点名 | 按 `<项目名>-wt/<分类>/<名称>` 建删 worktree，并在默认临时 worktree 改代码前确认 |
 | `debug` | 自动 | 先复现、追根因、验假设再修 bug（含 4 条原则） |
 | `tdd` | 自动 | 有便宜稳定测试点时先写失败测试再实现 |
 | `test-strategy` | 自动 | 规划各层测试工具与范围（TS/React、Vue、Go、Java；含 1 条原则） |
@@ -163,7 +155,7 @@ Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写�
 | `commit-pr` | 自动 | 看 diff 写提交说明、推送开 PR 及分支收尾 |
 | `release` | 点名 | 按清单版本打 tag、写发版说明并创建 GitHub Release |
 
-### 专项技能（18）
+### 专项技能（17）
 
 | 技能 | 调用 | 用途 |
 |---|---|---|
@@ -175,7 +167,6 @@ Claude Code 与 Antigravity 自动启用，只提醒或请求确认，不改写�
 | `impeccable` | 自动 | 界面设计、打磨、审查与 `optimize` 交互性能优化 |
 | `control-ui` | 自动 | 驱动真浏览器或桌面 UI 取证 |
 | `control-cli` | 自动 | 本地驱动 CLI 或 TUI 验证行为 |
-| `wukong-panel` | 点名 | 在侧边栏或本地独立小窗以 16-bit 像素 7 角色动画同步阶段、分身、截图对比与评审清单 |
 | `mcp-builder` | 点名 | 设计工具契约、实现并联调 MCP 服务 |
 | `remotion` | 点名 | 用 React 编排镜头、字幕与音轨并渲染视频 |
 | `e2e` | 自动 | 编写稳定的 Playwright/Cypress 端到端测试并治理偶发失败 |
@@ -202,7 +193,7 @@ claude plugin validate plugins/wukong
 git config core.hooksPath scripts/git-hooks
 ```
 
-- 技能增删后运行 `python scripts/render_skills_poster.py` 重生成[技能编排海报](docs/architecture/wukong-skills-poster.html)；子代理编排见[编排图](docs/architecture/wukong-agent-team.html)。
+- 子代理编排见[编排图](docs/architecture/wukong-agent-team.html)；技能增删或调用政策变化后同步更新[交互全景图](docs/architecture/wukong-panorama.html)与编排图。
 - 发版点名 `release`；新增自动技能需在 `scripts/trigger_cases.json` 补触发用例；真实行为评测见 [evals](plugins/wukong/evals/README.md)。
 
 ## 许可证

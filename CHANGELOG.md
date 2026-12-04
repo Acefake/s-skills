@@ -2,6 +2,11 @@
 
 每个版本只列对使用者有影响的变化。细节见对应的 [GitHub Release](https://github.com/Acefake/s-skills/releases) 和提交历史。
 
+## 1.0.46
+
+- 移除内置可视化伴侣面板 `wukong-panel`（含 `plugins/wukong/panel/`、三份 MCP 挂载清单与历史设计/计划文档），同步清理 `spec`、`debug`、`run-plan`、`ask-review`、`HOSTS.md` 及宿主参考中的面板联动说明；`wukong-panel` 记入 `RETIRED_SKILLS` 与 `RENAMES.md`。
+- 将 `git-worktree` 调整为点名调用（`disable-model-invocation: true`，减少常驻上下文开销），技能总数回归 39（20 自动、19 点名）；清理 `docs/wukong/` 下已落地的历史设计/计划文档，移除冗余的技能编排海报（`wukong-skills-poster` / `render_skills_poster.py`）与过期组件关系图（`wukong.html` / `wukong.architecture.json`）。
+
 ## 1.0.42
 
 - 放宽交付前独立评审门槛：第2档起（其他修 bug、加功能、改行为）的代码改动自审后自动派只读 subagent 按 `ask-review` 评审，不再仅限第3档；第0、1档仍只自审。同步更新 `AGENTS.md`、`rules/AGENTS.md`、`code-style`、`wukong-router`、`ask-review` 与 `write-plan` 任务模板，并冻结上一版全局指令为 `full-instructions-v12.txt` 以支持旧配置平滑迁移。

@@ -4,7 +4,7 @@
 
 ## 插件安装与加载
 
-Antigravity 原生识别本仓库的 `plugins/wukong`（`plugin.json`、`mcp.json`、`rules/AGENTS.md`、`hooks.json`、`skills/*/SKILL.md`）：
+Antigravity 原生识别本仓库的 `plugins/wukong`（`plugin.json`、`rules/AGENTS.md`、`hooks.json`、`skills/*/SKILL.md`）：
 
 - 本地安装：`agy plugin install ./plugins/wukong`
 - GitHub 远程安装：`agy plugin install https://github.com/Acefake/s-skills/tree/main/plugins/wukong`
@@ -56,10 +56,6 @@ Antigravity 原生识别本仓库的 `plugins/wukong`（`plugin.json`、`mcp.jso
 - **deslop（注释审查子代理）**：`invoke_subagent`，`TypeName: "research"`，提示词写明先读 `skills/deslop/references/comment-sicko.md`，再审目标范围并只返回报告。
 - **how / why**：`how` 探索者用 `research`（`检索` 角色），`why` 调查者需要 MCP 时用 `self` 并在提示词里禁止写文件；讲解者与综合者用 `self`（`规划` 角色）。
 - **reflect / run-plan（并行群体作战）**：在一条回复里并行发起多个 `invoke_subagent`，等全部唤醒结果回来再综合。需要多模型视角时可在 `pro` 与 `flash` 间区分，若实际同系列或只有单一档位则如实说明没有跨系列换模。`reflect` 的审查者需要访问 MCP 时用 `self` 而非 `research`。
-
-## 内置联动：Wukong Panel 侧边栏（自动开启）
-
-当前会话若检测到 `wukong_panel_open` 工具（随 `wukong` 插件内置 `mcp.json` 自动挂载），进入第 2 档及以上任务、并行分身或 `spec / debug / run-plan / ask-review` 时，**开工第一步先调 `wukong_panel_stage(resetBeforeUpdate: true)` + `wukong_panel_open({})`** 触发 Antigravity 右侧 `aux_pane` 自动弹出，并在首条进度里附一句轻提示（如「已开启 Wukong Panel，可点右侧栏或左侧栏 `Wukong Panel` 查看实时分身进度」）；随后在阶段切换、派发/回收分身、保存验证截图和输出评审项时持续同步。未挂载时静默忽略。
 
 ## Plan Mode 与文档落盘衔接
 

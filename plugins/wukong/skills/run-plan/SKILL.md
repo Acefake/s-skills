@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: "「按这份计划做」「执行实现计划」「派子智能体逐个做计划里的任务」「反复跑这个检查直到通过」「多个子代理会写同一个文件」「/swarm 并行跑一遍」。手上已有书面计划要执行完，或要让并行子代理别共用文件、循环检查到通过时用。只是写脚本、加 lint、迁移调用方、拆步骤或让我少问几句，不用本技能。Use when executing an already written implementation plan, running an explicitly requested parallel swarm, (in this or a follow-up session, or task by task with subagents), keeping parallel subagents off shared files, or looping a check until it passes. Not for one-off scripts, lint rules, API migrations, planning, or general autonomy requests."
+description: "「按这份计划做」「执行实现计划」「派子智能体逐个做计划里的任务」「先开个 worktree 再做」「反复跑这个检查直到通过」「多个子代理会写同一个文件」「/swarm 并行跑一遍」。手上已有书面计划要执行完，或要隔离工作区、让并行子代理别共用文件、循环检查到通过时用。只是写脚本、加 lint、迁移调用方、拆步骤或让我少问几句，不用本技能。Use when executing an already written implementation plan, running an explicitly requested parallel swarm, (in this or a follow-up session, or task by task with subagents), isolating work in a git worktree, keeping parallel subagents off shared files, or looping a check until it passes. Not for one-off scripts, lint rules, API migrations, planning, or general autonomy requests."
 ---
 
 本会话首次使用本库技能时，按[全局提示词自检](../wukong-init/references/daily-check.md)只读检查一次。
@@ -8,7 +8,7 @@ description: "「按这份计划做」「执行实现计划」「派子智能体
 
 T3 Code 中先读 [T3 编排参考](../wukong-router/references/t3-code-tools.md)。独立检出由 T3 创建绑定；任务说明带齐上下文，不假定父历史或未提交文件可见。等待遵循返回的 `next`。
 
-涉及宿主工具或子代理时，按需阅读[宿主适配](../../HOSTS.md)。找不到工具、类型或模型时读 [host-fallback.md](references/host-fallback.md)。会话检测到 `wukong_panel_open` 时，开工先同步首阶段并调用 `wukong_panel_open` 自动拉起面板（Antigravity `{}` / Codex `{ openBrowser: true }`）并给一句入口提示。
+涉及宿主工具或子代理时，按需阅读[宿主适配](../../HOSTS.md)。找不到工具、类型或模型时读 [host-fallback.md](references/host-fallback.md)。
 
 # 执行计划
 

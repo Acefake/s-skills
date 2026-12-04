@@ -51,7 +51,7 @@
 
 ## 删除且没有替代
 
-`animate`、`animation-glossary`、`animation-performance`、`apple-design`、`arena`、`ask-sonner`、`blast-radius`、`break-ui`、`correct`、`create-verification-skill`、`emil-design`、`expo-animate`、`find-animation-opportunities`、`improve-animations`、`in-your-own-words`、`ketchup`、`maintain-verification-skill`、`make-bot-ui`、`native-mobile-feel`、`orca-bot-bug-hunt`、`orca-bot-ci-triage`、`orca-bot-deps`、`orca-bot-pr-review`、`orca-bot-release`、`orca-bots`、`patent-application`、`patent-disclosure`、`pdf`、`pick-frontend-lib`、`plain-language`、`pptx`、`premium-visual`、`prototype`、`recall`、`review-animations`、`s-help`、`setup-s-models`、`shadcn`、`translate`、`typescript-best-practices`、`visual-suite`、`xlsx`。
+`animate`、`animation-glossary`、`animation-performance`、`apple-design`、`arena`、`ask-sonner`、`blast-radius`、`break-ui`、`correct`、`create-verification-skill`、`emil-design`、`expo-animate`、`find-animation-opportunities`、`improve-animations`、`in-your-own-words`、`ketchup`、`maintain-verification-skill`、`make-bot-ui`、`native-mobile-feel`、`orca-bot-bug-hunt`、`orca-bot-ci-triage`、`orca-bot-deps`、`orca-bot-pr-review`、`orca-bot-release`、`orca-bots`、`patent-application`、`patent-disclosure`、`pdf`、`pick-frontend-lib`、`plain-language`、`pptx`、`premium-visual`、`prototype`、`recall`、`review-animations`、`s-help`、`setup-s-models`、`shadcn`、`translate`、`typescript-best-practices`、`visual-suite`、`wukong-panel`、`xlsx`。
 
 ## 恢复一个退役技能
 

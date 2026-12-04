@@ -1,6 +1,7 @@
 ---
 name: git-worktree
 description: "「先开个 worktree 再做」「新建 git worktree」「隔离工作区」「切到 -wt 目录」「默认 worktree 改代码」。按主仓库同级目录 `<项目名>-wt/<分类>/<名称>` 规范创建、检测和清理 git worktree，并在当前会话位于工具默认临时 worktree 且准备改代码前先向用户确认。Use when creating, switching, verifying, or cleaning up a git worktree, or before modifying code inside a tool-generated default worktree such as ~/.gemini/antigravity/worktrees/."
+disable-model-invocation: true
 ---
 
 本会话首次使用本库技能时，按[全局提示词自检](../wukong-init/references/daily-check.md)只读检查一次。

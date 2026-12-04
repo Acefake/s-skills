@@ -1,6 +1,6 @@
 # 宿主适配
 
-插件分发支持 **Codex、Claude Code、Antigravity**。Antigravity 原生加载插件根 `plugin.json`、`mcp.json`、`rules/AGENTS.md` 与 `hooks.json`（可用 `agy plugin install` 安装或通过 `~/.gemini/config/plugins.json` 挂载）；Claude Code 同时识别根 `.mcp.json`。另有 **DeepSeek Harness**（命令 `dsh`）和 **Nous Research 的 Hermes agent**（命令 `hermes`）的工具参考。插件名为 `wukong`，仓库和市场名为 `s-skills`。版本以插件清单为准，技能以当前会话实际发现的目录为准。DeepSeek Harness 和 Hermes 没有市场安装包，也不走本仓库的安装脚本。
+插件分发支持 **Codex、Claude Code、Antigravity**。Antigravity 原生加载插件根 `plugin.json`、`rules/AGENTS.md` 与 `hooks.json`（可用 `agy plugin install` 安装或通过 `~/.gemini/config/plugins.json` 挂载）。另有 **DeepSeek Harness**（命令 `dsh`）和 **Nous Research 的 Hermes agent**（命令 `hermes`）的工具参考。插件名为 `wukong`，仓库和市场名为 `s-skills`。版本以插件清单为准，技能以当前会话实际发现的目录为准。DeepSeek Harness 和 Hermes 没有市场安装包，也不走本仓库的安装脚本。
 
 ## 按需读取当前宿主
 
@@ -42,7 +42,6 @@
 - **只读计划模式（Plan Mode）不替代规格与计划落盘**：第 2 档及以上任务在只读计划模式中完成设计或拆步时，必须把写入 `docs/wukong/specs/` 与 `docs/wukong/plans/` 列为移交执行阶段的第一步，先落盘再改业务代码（用户明确要求不写文档除外）。
 - 浏览器截图和真实操作证明界面行为；文件检查或编译不能替代实际运行证据。
 - 持久定时任务只有在宿主调度工具保存成功后才算建立；后台等待或会话内循环不是持久任务。
-- **内置可视化面板自动开启**：当前会话若检测到 `wukong_panel_open` 工具，在启动第 2 档及以上任务、调试、计划执行、并行分身或合并前评审时，开工先调用 `wukong_panel_stage(resetBeforeUpdate: true)` + `wukong_panel_open`（Antigravity 传 `{}` 自动触发右侧 `aux_pane` 弹出；Codex / Claude Code 传 `{ openBrowser: true }` 自动打开本地 `127.0.0.1` 独立小窗/浏览器伴侣），并在首条进度回复给出简短入口提示（参考 Swarm 面板提示）；当前宿主未挂载面板工具时静默跳过。
 - 安装、发布、合并、发送消息和付费服务遵循当前任务授权。技能本身不扩大权限。
 - 提交、推送、rebase 与清理同样遵循已有授权。设计、计划、验证和创建 worktree 不自动授权提交或改写历史；提交步骤按 `commit-pr`，验证强度按 `wukong-router`，TDD 适用性按 `tdd`。
 
