@@ -503,51 +503,33 @@ def check_panorama(problems: Problems) -> None:
 
 # Claude 的名字少见，裸写也算；pro、flash 是常见词，只在反引号里算。
 MODEL_NAME = re.compile(r"\b(opus|sonnet|haiku|fable)\b|`(flash_lite|flash|pro)(?:（[a-z]+）)?`", re.I)
-# 模型名只许出现在这几处：宿主默认表所在的平台参考、派发规则、初始化说明。
+# 模型名只许出现在宿主平台参考的显式参数说明里，不写进技能正文或派发规则。
 MODEL_NAME_ALLOWED = (
     "skills/wukong-router/references/claude-code-tools.md",
     "skills/wukong-router/references/codex-tools.md",
     "skills/wukong-router/references/antigravity-tools.md",
-    "skills/run-plan/references/subagents.md",
-    "skills/wukong-init/SKILL.md",
 )
-ROLE_TABLE_HEADER = re.compile(r"^[ \t]*\|\s*角色\s*\|\s*适用的子代理\s*\|", re.M)
+STALE_ROLE_MODEL_REF = re.compile(
+    r"(?<![A-Za-z0-9_-])models\.py\b|角色默认模型|subagents\.md#模型(?![\w\u4e00-\u9fff-])|wukong:models:(?:start|end)"
+)
 
 
 def model_name_problems(label: str, text: str) -> list[str]:
-    """Report model names written into a skill instead of a role."""
-    return [f"{label}:{number}: model name {(match.group(1) or match.group(2))!r} outside the role default tables; name the role instead"
+    """Report model names written into a skill or rule outside host parameter references."""
+    return [f"{label}:{number}: model name {(match.group(1) or match.group(2))!r} outside host tool references"
             for number, line in enumerate(text.splitlines(), 1) for match in MODEL_NAME.finditer(line)]
 
 
-def role_rows(text: str) -> list[list[str]]:
-    """Return the cells of each row in the role table of run-plan/references/subagents.md."""
-    header = ROLE_TABLE_HEADER.search(text)
-    if not header:
-        return []
-    rows = []
-    for line in text[header.start():].splitlines()[1:]:
-        line = line.strip()
-        if not line.startswith("|"):
-            break
-        cells = [cell.strip() for cell in line.strip("|").split("|")]
-        if all(set(cell) <= set("-: ") for cell in cells):
-            continue
-        rows.append(cells)
-    return rows
-
-
-def role_table(text: str) -> list[str]:
-    return [cells[0] for cells in role_rows(text)]
-
-
-def load_models_module():
-    import importlib.util
-    path = ROOT / "plugins/wukong/skills/wukong-init/scripts/models.py"
-    spec = importlib.util.spec_from_file_location("wukong_models_check", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def stale_role_model_problems(label: str, text: str) -> list[str]:
+    """Report stale references to the retired role-model allocation system."""
+    found: list[str] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        for match in STALE_ROLE_MODEL_REF.finditer(line):
+            token = match.group(0)
+            if label == "skills/wukong-init/SKILL.md" and token.startswith("wukong:models:"):
+                continue
+            found.append(f"{label}:{number}: stale role-model reference {token!r}")
+    return found
 
 
 def check_subagent_models(problems: Problems) -> None:
@@ -558,27 +540,13 @@ def check_subagent_models(problems: Problems) -> None:
         if not path.is_file():
             continue
         relative = path.relative_to(plugin).as_posix()
+        text = path.read_text(encoding="utf-8")
+        for problem in stale_role_model_problems(relative, text):
+            problems.add(problem)
         if relative in MODEL_NAME_ALLOWED:
             continue
-        for problem in model_name_problems(relative, path.read_text(encoding="utf-8")):
+        for problem in model_name_problems(relative, text):
             problems.add(problem)
-    models = load_models_module()
-    rows = role_rows((plugin / "skills/run-plan/references/subagents.md").read_text(encoding="utf-8"))
-    documented = [cells[0] for cells in rows]
-    efforts = {cells[0]: (None if cells[-1] == "不传" else cells[-1]) for cells in rows}
-    if efforts != models.DEFAULT_EFFORTS:
-        problems.add(f"subagents.md default efforts {efforts} do not match models.py DEFAULT_EFFORTS {models.DEFAULT_EFFORTS}")
-    if documented != list(models.ROLES):
-        problems.add(f"subagents.md role table {documented} does not match models.py ROLES {list(models.ROLES)}")
-    for host in models.HOSTS:
-        try:
-            defaults = models.host_defaults(host)
-        except models.ConfigurationError as error:
-            problems.add(f"{host}-tools.md: {error}")
-            continue
-        missing = [role for role in models.ROLES if role not in defaults]
-        if missing:
-            problems.add(f"{host}-tools.md: 角色默认模型 table misses {', '.join(missing)}")
 
 
 FULL_INTRO = "收到任务后，在读文件、跑命令、提问或作答之前："

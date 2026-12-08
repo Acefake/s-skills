@@ -12,7 +12,9 @@ from check_marketplace import (
     description_order_problem,
     description_trigger_problem,
     frontmatter_description,
+    model_name_problems,
     skill_reference_problems,
+    stale_role_model_problems,
 )
 import update_skill_policies
 
@@ -103,6 +105,32 @@ class SkillReferenceTest(unittest.TestCase):
         text = '见 **test-driven-development**，或运行 /wukong:writing-skills。'
         problems = skill_reference_problems(text, active, archived)
         self.assertEqual(len(problems), 2, problems)
+
+    def test_model_names_and_stale_role_model_refs_are_reported(self):
+        self.assertEqual(
+            model_name_problems('x.md', '讲解用 `opus`，探索用 `haiku（low）`。'),
+            ["x.md:1: model name 'opus' outside host tool references",
+             "x.md:1: model name 'haiku' outside host tool references"],
+        )
+        self.assertEqual(
+            [p.split("'")[1] for p in model_name_problems('x.md', 'model: "Opus" · `pro`（high）· `flash`')],
+            ['Opus', 'pro', 'flash'],
+        )
+        self.assertEqual(model_name_problems('x.md', 'inheritance · `profile` · pro 版 · flash 存储 · opusculum'), [])
+        self.assertEqual(
+            stale_role_model_problems('x.md', '运行 models.py，看 subagents.md#模型 与 角色默认模型。'),
+            ["x.md:1: stale role-model reference 'models.py'",
+             "x.md:1: stale role-model reference 'subagents.md#模型'",
+             "x.md:1: stale role-model reference '角色默认模型'"],
+        )
+        self.assertEqual(
+            stale_role_model_problems('skills/wukong-init/SKILL.md', '若仍有 `<!-- wukong:models:start -->` 块可手动删除。'),
+            [],
+        )
+        self.assertEqual(
+            stale_role_model_problems('x.md', '参考 data_models.py 与 [模型原则](subagents.md#模型原则)。'),
+            [],
+        )
 
 
 if __name__ == '__main__':

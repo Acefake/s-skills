@@ -17,9 +17,6 @@ PREVIOUS_END = '<!-- s-wukong:instructions:end -->'
 # 个人学习层写的块。和上面的库块分开：库升级不碰它，写它也不碰库块。
 PERSONAL_START = '<!-- wukong:personal:start -->'
 PERSONAL_END = '<!-- wukong:personal:end -->'
-# wukong-init 写的子代理模型块。和库块分开：库升级不碰它，放在库块之后。
-MODELS_START = '<!-- wukong:models:start -->'
-MODELS_END = '<!-- wukong:models:end -->'
 
 
 class ConfigurationError(Exception):
@@ -145,11 +142,6 @@ def _marker_span(text, start, end, label='personal'):
 def merge_personal(text, body):
     """Replace, insert or (for an empty body) remove the personal block only."""
     return merge_owned(text, body, PERSONAL_START, PERSONAL_END, 'personal')
-
-
-def merge_models(text, body):
-    """Replace, insert or (for an empty body) remove the subagent model block only."""
-    return merge_owned(text, body, MODELS_START, MODELS_END, 'models')
 
 
 def merge_owned(text, body, start, end, label):

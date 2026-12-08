@@ -15,10 +15,10 @@ Antigravity 原生识别本仓库的 `plugins/wukong`（`plugin.json`、`rules/A
 
 在 T3 Code 中以 `antigravity-acp` 运行时，若其独立数据目录未读取 `~/.gemini/config/plugins.json`，以当前会话实际发现的技能与工具为准；跨提供商或独立工作区委派另按 [T3 编排参考](t3-code-tools.md)。
 
-## 全局规则、模型块与个人块
+## 全局规则与个人块
 
 - **全局技能规则**：随插件 `rules/AGENTS.md` 自动加载。`global_instructions.py --host antigravity` 只读返回 `configured`（`bundled_by_plugin: true`），不重复写入 `~/.gemini/config/AGENTS.md`，避免规则加载两份占上下文。
-- **子代理模型块与个人块**：写入 `~/.gemini/config/AGENTS.md`（独立全局规则文件，无需 frontmatter）。`models.py --host antigravity` 维护 `<!-- wukong:models:start -->` 块，`reflect --me` 维护 `<!-- wukong:personal:start -->` 块，互不干扰。
+- **个人块**：写入 `~/.gemini/config/AGENTS.md`（独立全局规则文件，无需 frontmatter），由 `reflect --me` 维护 `<!-- wukong:personal:start -->` 块，互不干扰。
 
 ## 通用工具对照
 
@@ -30,32 +30,18 @@ Antigravity 原生识别本仓库的 `plugins/wukong`（`plugin.json`、`rules/A
 | 隔离工作区 | `invoke_subagent` 的 `Workspace` 参数：`"share"` 为共享底层仓库的独立工作副本（类似 git worktree），`"branch"` 为独立克隆；默认 `"inherit"` 共用工作区 |
 | 向用户提问的工具 | `ask_question`（多选/单选卡片；简单是/否问题直接用文字问） |
 | 后台命令与长进程 | `run_command`（超过 `WaitMsBeforeAsync` 自动转后台并唤醒，常驻服务设 `IsDaemon: true`，按需设 `NotificationTimeoutSeconds`）；管理用 `manage_task` |
-| 指定模型 | `invoke_subagent` 的 `Model` 参数只接受 `inherit`、`pro`、`flash`、`flash_lite`（默认 `inherit`）。不写其他宿主的具体型号名 |
-| 指定推理档位 | `invoke_subagent` 没有按次传推理档位的参数；不传档位，也不在模型块里写括号档位 |
+| 指定模型 | 默认不传 `Model`（保持默认 `inherit`，沿用父会话配置）。仅用户本次显式指定时传递，`Model` 参数只接受 `inherit`、`pro`、`flash`、`flash_lite`。不写其他宿主的具体型号名 |
+| 指定推理档位 | `invoke_subagent` 没有按次传推理档位的参数；不传档位 |
 | 让主对话定时醒来 | `schedule`（一次性 `DurationSeconds` 或周期 `CronExpression`；需要脱离当前任务常驻才设 `IsDaemon: true`）。不用 shell `sleep` 替代定时器 |
 | 写 SKILL.md | 跑 `/author-skill`。全局技能放 `~/.gemini/config/skills/<技能名>/SKILL.md`，项目级放 `.agents/skills/<技能名>/SKILL.md` |
 
 ## 专项技能派发
 
-子代理模型按[公共派发规则](../../run-plan/references/subagents.md#模型)取。
-
-### 角色默认模型
-
-没有模型块或模型块缺这一行时用下表，值写在 `invoke_subagent` 的 `Model` 参数。
-
-| 角色 | 默认模型 |
-|---|---|
-| 检索 | `flash_lite`（不可用时 `flash`） |
-| 规划 | `pro` |
-| 审查 | `pro` |
-| 测试 | `flash` |
-| 实施 | `inherit` |
-
-`worklog` 复看要和父会话不同：取到的值与父会话相同时，父会话是 `pro` 就用 `flash`，其他情况用 `pro`。Antigravity 没有档位参数，角色默认档位不传。
+所有专项技能子代理默认不覆盖模型（不传 `Model`，沿用父会话或代理默认配置），仅按职责选 `research`（只读无网络）或 `self`（需要写文件、网络或 MCP 工具；只读任务在提示词里禁止修改文件）：
 
 - **deslop（注释审查子代理）**：`invoke_subagent`，`TypeName: "research"`，提示词写明先读 `skills/deslop/references/comment-sicko.md`，再审目标范围并只返回报告。
-- **how / why**：`how` 探索者用 `research`（`检索` 角色），`why` 调查者需要 MCP 时用 `self` 并在提示词里禁止写文件；讲解者与综合者用 `self`（`规划` 角色）。
-- **reflect / run-plan（并行群体作战）**：在一条回复里并行发起多个 `invoke_subagent`，等全部唤醒结果回来再综合。需要多模型视角时可在 `pro` 与 `flash` 间区分，若实际同系列或只有单一档位则如实说明没有跨系列换模。`reflect` 的审查者需要访问 MCP 时用 `self` 而非 `research`。
+- **how / why**：`how` 探索者用 `research`，`why` 调查者需要 MCP 时用 `self` 并在提示词里禁止写文件；讲解者与综合者用 `self`。
+- **reflect / run-plan（并行群体作战）**：在一条回复里并行发起多个 `invoke_subagent`，等全部唤醒结果回来再综合。`reflect` 的审查者需要访问 MCP 时用 `self` 而非 `research`。
 
 ## Plan Mode 与文档落盘衔接
 

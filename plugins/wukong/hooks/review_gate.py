@@ -16,7 +16,6 @@ The tier is still the model's call; the hook only makes the decision explicit.
 It never writes files and exits silently on any error. ``WUKONG_REVIEW_GATE=0``
 turns it off.
 """
-import importlib.util
 import json
 import os
 import re
@@ -48,36 +47,15 @@ TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)/|[._-](test|spec)\.[A-Za-z
 # 宿主塞进来的"用户消息"：后台任务完成通知等不算新一轮。用户敲的斜杠命令（<command-name>）算。
 MACHINE_PREFIXES = ("<task-notification>", "<system-reminder>", "<local-command-stdout>", "<local-command-caveat>")
 MARK = "wukong 交付前检查"
-MODELS = Path(__file__).resolve().parents[1] / "skills/wukong-init/scripts/models.py"
 GIT_TIMEOUT = 3
 
 REASON = (
     MARK + "：本轮改了代码，还没派独立评审。按改动性质定档（不按文件数）："
     "第2档起（加功能、新增导出、改行为、修非小范围 bug、跨模块）请自审后按 ask-review 派只读评审子代理"
-    "（subagent_type 用 general-purpose{role}；不用 Explore）；"
+    "（subagent_type 用 general-purpose；不用 Explore）；"
     "判断为第0、1档的，在交付说明里写明档位和理由再结束。"
     "若涉及架构/目录/规范/命令变更且项目已有记录，同步检查 project-memory sync。只提醒这一次。"
 )
-
-
-def review_role():
-    """按用户模型块和宿主默认表算出「审查」角色的 model/effort，写进提醒；读不到就不写。"""
-    try:
-        spec = importlib.util.spec_from_file_location("wukong_models_gate", MODELS)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        try:
-            roles = module.read_models("claude-code", home=Path.home(),
-                                       claude_config_dir=os.environ.get("CLAUDE_CONFIG_DIR") or None)
-        except Exception:
-            roles = None  # 模型块读不了（软链、格式错）时仍用宿主默认表。
-        chosen = module.resolve(roles, "claude-code")["审查"]
-    except Exception:
-        return ""
-    parts = [f'model 传 {chosen["model"]}' if chosen["model"] else "不传 model"]
-    if chosen["effort"]:
-        parts.append(f'effort 传 {chosen["effort"]}')
-    return "，" + "，".join(parts)
 
 
 def enabled():
@@ -262,7 +240,7 @@ def decide(data):
         return None
     if not change_is_substantial(uses, started, data.get("cwd") or os.getcwd()):
         return None
-    return REASON.format(role=review_role())
+    return REASON
 
 
 def main():

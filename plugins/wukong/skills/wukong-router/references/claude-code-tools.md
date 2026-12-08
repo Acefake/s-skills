@@ -16,7 +16,7 @@
 
 - 安装使用仓库的 Claude Code 插件市场入口；全局约定放在 `~/.claude/CLAUDE.md`，项目约定放项目的 `CLAUDE.md`。
 - 使用当前会话实际提供的 `Agent` 等工具；角色只读要求和文件归属应明确写入任务。
-- 模型按[角色默认模型](#角色默认模型)和公共派发规则取；无法独立指定时继承父会话。
+- 默认不覆盖模型（沿用父会话或宿主/自定义子代理默认配置）；仅当用户本次显式指定模型或档位时，才按当前 `Agent` 工具定义支持的参数传递。
 - 浏览器和持续监测只使用已提供的能力；持久调度与当前会话后台任务分别报告。
 - 退出 Plan Mode 执行第 2 档及以上任务时，若尚未落盘设计或计划文档，先将 `docs/wukong/specs/`、`docs/wukong/plans/` 落盘后再修改业务代码（用户明确跳过除外）。
 
@@ -31,29 +31,15 @@
 | 只读探索 | 派 `Explore`（只读探索）或 `Plan`（只读规划） |
 | 向用户提问的工具 | `AskUserQuestion` |
 | 后台运行和取结果 | `run_in_background: true`（新版默认就是后台）；做完会通知主对话。专门取结果的工具名不确定，按本软件实际工具来 |
-| 指定模型 | `model` 只能写这次 `Agent` 定义里列出的取值（本会话验证过：`sonnet`、`opus`、`haiku`、`fable`；带括号如 `sonnet（medium）` 会被 `InputValidationError` 拒绝）。完整模型 ID 是否可用以工具定义为准，定义里没有就不要写；不写就继承父级 |
-| 指定推理档位 | `effort` 字段（`low`、`medium`、`high`、`xhigh`、`max`），只有这次会话的 `Agent` 定义里有这个字段才传。按[公共派发规则](../../run-plan/references/subagents.md#模型)取角色档位，**每次派检索、规划、审查、测试都要传**，不传时子代理用工具默认档，不是父会话的档。实施角色只在模型块那一行写了括号档位时才传，其他子代理不传 |
+| 指定模型 | 默认不传 `model`（沿用父会话或代理默认配置）。仅用户本次显式指定时传递，且 `model` 只能写这次 `Agent` 定义里列出的取值（本会话验证过：`sonnet`、`opus`、`haiku`、`fable`；带括号如 `sonnet（medium）` 会被 `InputValidationError` 拒绝）。完整模型 ID 是否可用以工具定义为准，定义里没有就不要写 |
+| 指定推理档位 | 默认不传 `effort`（由子代理沿用默认行为）。仅用户本次显式指定推理档位、且这次会话的 `Agent` 工具定义里有 `effort` 字段（`low`、`medium`、`high`、`xhigh`、`max`）时才传 |
 | 子智能体在哪里跑 | 不确定有没有云端参数。没有就在本机跑，SHA 写在任务说明里 |
 | 让主对话定时醒来 | 使用 `run-plan` 的「反复检查直到通过」。先检查当前宿主的持久调度能力；没有时使用会话内检查并明确限制。 |
 | 写 SKILL.md | 跑 `/author-skill`。个人 skill 可以放在 `~/.claude/skills/<名字>/SKILL.md` |
 
-## 角色默认模型
-
-没有模型块或模型块缺这一行时，按[公共派发规则](../../run-plan/references/subagents.md#模型)用下表；值写在 `Agent` 的 `model` 字段，`继承` 就不写。档位按公共规则另传 `effort`。
-
-| 角色 | 默认模型 |
-|---|---|
-| 检索 | `haiku` |
-| 规划 | `opus` |
-| 审查 | `opus` |
-| 测试 | `sonnet` |
-| 实施 | 继承 |
-
-`worklog` 复看要和父会话不同：取到的模型名与父会话相同时，父会话是 `opus` 就用 `sonnet`，其他情况用 `opus`。
-
 ## ask-review
 
-`Agent`，`subagent_type: "general-purpose"`，提示词写明只读、不改文件不提交；`model` 和 `effort` 按[角色默认模型](#角色默认模型)取「审查」角色，每次都传。不用 `Explore`：它只读片段、定位代码，不做审查。插件的 Stop 钩子会在改了代码却没派评审时提醒一次，见 `hooks/README.md`。
+`Agent`，`subagent_type: "general-purpose"`，提示词写明只读、不改文件不提交；默认不传 `model` 和 `effort`（沿用父会话或代理默认配置）。不用 `Explore`：它只读片段、定位代码，不做审查。插件的 Stop 钩子会在改了代码却没派评审时提醒一次，见 `hooks/README.md`。
 
 ## author-skill
 
@@ -65,19 +51,19 @@ Claude Code 的个人 skill 放 `~/.claude/skills/<技能名>/SKILL.md`，项目
 
 ## how
 
-探索派 `Explore`（检索角色），讲解用 `Agent`（规划角色），模型按[角色默认模型](#角色默认模型)。需要 MCP 时不要用 `Explore`。
+探索派 `Explore`（只读），讲解用 `Agent`（`general-purpose`），均默认不覆盖模型（沿用父会话或代理默认配置）。需要 MCP 时不要用 `Explore`，改用 `general-purpose` 并在提示词里禁止写文件。
 
 ## reflect
 
-`Agent`，`subagent_type: "general-purpose"`。判断、发散和综合是规划角色，工具视角是审查角色，模型按[角色默认模型](#角色默认模型)。需要 MCP 时不要改用 `Explore`。
+`Agent`，`subagent_type: "general-purpose"`，均默认不覆盖模型（沿用父会话或代理默认配置）。纯本地复盘不需要 MCP 时可用 `Explore`，需要 MCP 时不要改用 `Explore`。
 
 ## 推理档位
 
-Claude Code 的模型名没有 `-medium` 这类档位后缀，别名只有 `sonnet`、`opus`、`haiku`，档位是另一个独立参数。派的时候不写模型或写 `inherit`，就跟父对话走。
+Claude Code 的模型名没有 `-medium` 这类档位后缀，别名只有 `sonnet`、`opus`、`haiku`，档位是另一个独立 `effort` 参数。派发时默认不传 `model` 和 `effort`，沿用默认配置。
 
 ## run-plan：并行群体作战
 
-`Agent`，`subagent_type: "general-purpose"`，`run_in_background: true`。写代码的工作者是实施角色，验证工作者是测试角色，方案综合是规划角色，模型按[角色默认模型](#角色默认模型)。不确定有没有云端参数。没有就在本机跑，SHA 写在任务说明里。
+`Agent`，`subagent_type: "general-purpose"`，`run_in_background: true`，默认不覆盖模型（沿用父会话或代理默认配置）；提示词明确各自负责的文件范围与只读/读写边界。不确定有没有云端参数。没有就在本机跑，SHA 写在任务说明里。
 
 ## run-plan：反复检查
 
@@ -85,11 +71,11 @@ Claude Code 的模型名没有 `-medium` 这类档位后缀，别名只有 `sonn
 
 ## why
 
-`Agent`，`subagent_type: "general-purpose"`。调查是检索角色，综合是规划角色，模型按[角色默认模型](#角色默认模型)。需要 MCP 时不要改用 `Explore`。
+`Agent`，`subagent_type: "general-purpose"`，调查者与综合者均默认不覆盖模型（沿用父会话或代理默认配置）；提示词里禁止调查者写文件。需要 MCP 时不要改用 `Explore`。
 
 ## worklog
 
-审查角色，按[角色默认模型](#角色默认模型)末尾的换系列规则取模型。派不出子智能体时，在主对话里换一种角度再看一遍日志，并说一句没有换模型。
+`Agent`，`subagent_type: "general-purpose"`，提示词写明只读复看与风险核查；默认不覆盖模型（沿用父会话或代理默认配置），仅用户显式指定时另传模型。派不出子智能体时，在主对话里换一种角度再看一遍日志，并说明未能派发独立子智能体。
 
 ## deslop：注释审查子代理
 

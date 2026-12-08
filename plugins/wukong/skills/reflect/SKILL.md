@@ -34,19 +34,19 @@ disable-model-invocation: true
 
 一条消息，三个子智能体。只有当对话记录里实际提到外部工单、聊天线程或可观测性追踪时，才选用能访问 MCP 的类型；纯本地代码、配置或技能复盘直接使用只读子代理类型即可。
 
-模型按[公共派发规则](../run-plan/references/subagents.md#模型)：判断、发散和综合是「规划」角色，工具视角是「审查」角色。没有模型块时用宿主默认表；软件不能指定模型就不设，继承父会话。宿主拒绝了取到的模型名时按[公共派发规则](../run-plan/references/subagents.md#模型)处理。
+默认不覆盖模型（沿用父会话或宿主/自定义子代理默认配置），派发细则见[公共派发规则](../run-plan/references/subagents.md)；仅用户本次显式指定模型时按宿主支持传参。
 
-| 视角 | 角色 | 提示词模板 |
-|---|---|---|
-| 判断（Judgment） | 规划 | `references/judgment-reviewer.md` |
-| 工具（Tooling） | 审查 | `references/tooling-reviewer.md` |
-| 发散（Divergent） | 规划 | `references/divergent-reviewer.md` |
+| 视角 | 提示词模板 |
+|---|---|
+| 判断（Judgment） | `references/judgment-reviewer.md` |
+| 工具（Tooling） | `references/tooling-reviewer.md` |
+| 发散（Divergent） | `references/divergent-reviewer.md` |
 
-把每个模板原样传过去，在标明的地方替换成对话记录的路径或摘要。审查者在子智能体的回复正文里返回发现。派不出三个子智能体时，在主对话里按三个视角各写一遍，并说一句没有换模型。
+把每个模板原样传过去，在标明的地方替换成对话记录的路径或摘要。审查者在子智能体的回复正文里返回发现。派不出三个子智能体时，在主对话里按三个视角各写一遍，并说明未能派发子智能体。
 
 ## 3. 综合
 
-再派一个子智能体（按第 2 步同样的原则，仅在需要核查外部系统时选带 MCP 的类型）。模型同判断视角。把 `references/synthesizer.md` 原样传过去，在标明的地方内联每个审查者的完整输出。它返回一份 Accepted / Rejected / Backlog 列表。
+再派一个子智能体（按第 2 步同样的原则，仅在需要核查外部系统时选带 MCP 的类型）。把 `references/synthesizer.md` 原样传过去，在标明的地方内联每个审查者的完整输出。它返回一份 Accepted / Rejected / Backlog 列表。
 
 ## 4. 结构化强制检查
 
@@ -86,4 +86,4 @@ Codex、Claude Code、Antigravity 的工具和配置见[宿主适配](../../HOST
 
 ### 派不出三个子智能体
 
-在主对话里按三个视角各写一遍，并说一句没有换模型。
+在主对话里按三个视角各写一遍，并说明未能派发子智能体。

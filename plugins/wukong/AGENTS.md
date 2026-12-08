@@ -1,6 +1,6 @@
 # wukong 技能：动手前先查技能
 
-仅支持 Codex、Claude Code、Antigravity。全局指令位置：Codex 是 `~/.codex/AGENTS.md`，Claude Code 是 `~/.claude/CLAUDE.md`；Antigravity 随插件加载 `rules/AGENTS.md`，模型块与个人块在 `~/.gemini/config/AGENTS.md`。也可以放进项目约定文件。
+仅支持 Codex、Claude Code、Antigravity。全局指令位置：Codex 是 `~/.codex/AGENTS.md`，Claude Code 是 `~/.claude/CLAUDE.md`；Antigravity 随插件加载 `rules/AGENTS.md`，个人块在 `~/.gemini/config/AGENTS.md`。也可以放进项目约定文件。
 
 在 T3 Code 中使用上述底层宿主时，子代理和工作区操作加读 HOSTS.md 的 T3 编排适配，不新增市场安装入口。
 

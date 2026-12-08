@@ -511,7 +511,20 @@ class GlobalInstructionsTest(unittest.TestCase):
             self.module.merge_personal(broken, '## 我的偏好\n- 简短')
         reversed_markers = f'{self.module.END}\nrules\n{self.module.START}\n'
         with self.assertRaises(self.module.ConfigurationError):
-            self.module.merge_models(reversed_markers, '## wukong 子代理模型\n检索: haiku')
+            self.module.merge_personal(reversed_markers, '## 我的偏好\n- 简短')
+
+    def test_legacy_models_block_is_preserved_without_error(self):
+        codex_dir = self.home / '.codex'
+        codex_dir.mkdir()
+        legacy_models = '<!-- wukong:models:start -->\n## wukong 子代理模型\n检索: haiku\n<!-- wukong:models:end -->\n'
+        (codex_dir / 'AGENTS.md').write_text(legacy_models, encoding='utf-8')
+        result = self.module.sync_global('codex', home=self.home, apply=True)
+        self.assertEqual(result['status'], 'configured')
+        self.module.sync_personal('codex', '## 我的偏好\n- 简短', home=self.home, apply=True)
+        content = (codex_dir / 'AGENTS.md').read_text(encoding='utf-8')
+        self.assertIn(legacy_models.strip(), content)
+        self.assertIn(self.module.START, content)
+        self.assertIn(self.module.PERSONAL_START, content)
 
     def test_sync_personal_codex_inactive_broken_marker_aborts_before_writing_active(self):
         codex_dir = self.home / '.codex'

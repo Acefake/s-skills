@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>wukong 技能全景 · 1.0.47</title>
+<title>wukong 技能全景 · 1.0.48</title>
 <style>
 
 *{box-sizing:border-box}
@@ -72,7 +72,7 @@ a{color:inherit}
 <body>
 <main class="sheet">
 <h1>wukong 技能全景：一句话怎么走到技能，39 个技能各干什么</h1>
-<p class="intro">支持 Codex / Claude Code / Antigravity · 版本 1.0.47 · 20 个自动选用 / 19 个点名调用 · 先按任务匹配，必要时展开流程。</p>
+<p class="intro">支持 Codex / Claude Code / Antigravity · 版本 1.0.48 · 20 个自动选用 / 19 个点名调用 · 先按任务匹配，必要时展开流程。</p>
 
 <h2 class="section-title">一、从任务到技能</h2>
 <section class="route-grid">
@@ -104,9 +104,9 @@ a{color:inherit}
 <p class="legend"><span><i class="sample"></i> 浅色实底＝可自动选用</span><span><i class="sample manual"></i> 白底虚线＝点名或已授权派发</span><span>每张卡只列触发例子与职责摘要；点击卡片查看 SKILL.md，实际调用以其政策和当前授权为准。</span></p>
 <div class="panorama">
 <section class="panel">
-<header><h2>① 🧭 入口与配置<small>2 个</small></h2><p>先匹配；初始化同步全局规则与子代理模型。</p></header>
+<header><h2>① 🧭 入口与配置<small>2 个</small></h2><p>先匹配；初始化同步全局规则与 Codex 钩子。</p></header>
 <a class="skill-card entry auto" data-skill="wukong-router" data-policy="auto" href="../../plugins/wukong/skills/wukong-router/SKILL.md"><div class="card-title"><strong>wukong-router</strong><span class="policy">自动</span></div><p class="when"><b>何时：</b>拿不准 / 该用哪个 / 没有全局规则</p><p class="purpose"><b>作用：</b>先直接匹配对口技能；拿不准或跨模块才路由，并按改动选验证档位。</p></a>
-<a class="skill-card entry explicit" data-skill="wukong-init" data-policy="explicit" href="../../plugins/wukong/skills/wukong-init/SKILL.md"><div class="card-title"><strong>wukong-init</strong><span class="policy">点名 / 授权派发</span></div><p class="when"><b>何时：</b>/wukong-init / 新机器配置 / 配置子代理模型</p><p class="purpose"><b>作用：</b>同步当前宿主的全局技能规则，按可用模型覆盖检索、规划、审查、测试、实施各角色的模型和推理档位；整表确认后写入，保留其他配置。</p></a>
+<a class="skill-card entry explicit" data-skill="wukong-init" data-policy="explicit" href="../../plugins/wukong/skills/wukong-init/SKILL.md"><div class="card-title"><strong>wukong-init</strong><span class="policy">点名 / 授权派发</span></div><p class="when"><b>何时：</b>/wukong-init / 新机器配置 / 修复全局规则</p><p class="purpose"><b>作用：</b>同步当前宿主的全局技能规则与 Codex 稳定钩子转发脚本；写入前确认，保留已有其他配置。</p></a>
 </section>
 <section class="panel">
 <header><h2>② 🤝 工作模式<small>4 个</small></h2><p>只在点名或已授权工作流派发时使用。</p></header>

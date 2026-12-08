@@ -5,8 +5,6 @@
 ```
 Subagent (general-purpose):
   description: "Implement Task N: [task name]"
-  # 实施 role: model per run-plan/references/subagents.md#模型 (user → model block → host default → inherit); omit when it resolves to inherit.
-  model: [optional, resolved 实施 model]
   prompt: |
     You are implementing Task N: [task name]
 
@@ -75,8 +73,7 @@ Subagent (general-purpose):
 
     **How to escalate:** Report back with status BLOCKED or NEEDS_CONTEXT. Describe
     specifically what you're stuck on, what you've tried, and what kind of help you need.
-    The controller can provide more context, re-dispatch with a more capable model,
-    or break the task into smaller pieces.
+    The controller can provide more context or break the task into smaller pieces.
 
     ## Before Reporting Back: Self-Review
 

@@ -2,7 +2,7 @@
 
 wukong 是一套由代理读取的技能和本地工具，不是独立运行的 Agent 服务。Codex、Claude Code、Antigravity 提供会话和执行能力；本仓库提供技能描述、任务流程、宿主适配和确定性的配置工具。
 
-当前版本 **1.0.47**，共 **39** 个技能：**20** 个可按描述自动选用，**19** 个保持显式调用。自动选用描述的是调用政策，不保证每轮必然触发。
+当前版本 **1.0.48**，共 **39** 个技能：**20** 个可按描述自动选用，**19** 个保持显式调用。自动选用描述的是调用政策，不保证每轮必然触发。
 
 [全景卡片图](architecture/wukong-panorama.html) · [子代理编排图](architecture/wukong-agent-team.html) · [安装与使用](../README.md)
 
@@ -12,14 +12,14 @@ wukong 是一套由代理读取的技能和本地工具，不是独立运行的 
 
 | 分区 | 技能数 | 内容 |
 |---|---|---|
-| 入口与配置 | 2 | 路由、初始化（全局规则与角色子代理模型） |
+| 入口与配置 | 2 | 路由、初始化（同步全局规则与 Codex 钩子） |
 | 工作模式 | 4 | 架构先行、长任务决定记录、跨会话交接、并行群体作战 |
 | 开发主流程 | 16 | 需求澄清、项目记录、方案、计划、执行、worktree 隔离、调试、测试、代码规范、审查、提交和发版 |
 | 专项技能 | 17 | 理解架构、画图、数据库迁移、界面设计与操作、MCP、视频、端到端测试、Word、写作、技能维护 |
 
 设计原则不单独成卡，正文放在所属技能的 `references/principles/` 下：`code-style` 11 条，`spec` 和 `debug` 各 4 条，`run-plan` 3 条，`write-plan` 2 条，`test-strategy` 1 条。
 
-**子代理编排图**（[wukong-agent-team.html](architecture/wukong-agent-team.html)）画的是端到端的派发与协作路径：从需求进入、按档路由、各角色子代理模型选择到自审、独立评审和授权后交付。
+**子代理编排图**（[wukong-agent-team.html](architecture/wukong-agent-team.html)）画的是端到端的派发与协作路径：从需求进入、按档路由、按职责派发子代理（不覆盖模型，沿用父会话或宿主/自定义子代理默认配置）到自审、独立评审和授权后交付。
 
 ## 一、宿主、指令和技能各管一层
 
@@ -31,7 +31,7 @@ wukong 是一套由代理读取的技能和本地工具，不是独立运行的 
 | 执行流程与能力 | 按任务使用方案、计划、调试、文档、界面、测试等技能 | [skills/](../plugins/wukong/skills/) |
 | 宿主适配 | 把通用动作映射到当前宿主已有的工具，不编造能力 | [HOSTS.md](../plugins/wukong/HOSTS.md) |
 | 钩子 | 会话开始自检、提示词评估、长命令和危险 git 命令提醒、本地使用日志 | [hooks/](../plugins/wukong/hooks/README.md) |
-| 本地持久化 | 幂等同步受管全局规则、角色子代理模型块与 Codex 稳定钩子转发脚本（`~/.codex/wukong-hooks/`），写入前确认 | [wukong-init](../plugins/wukong/skills/wukong-init/SKILL.md) |
+| 本地持久化 | 幂等同步受管全局规则与 Codex 稳定钩子转发脚本（`~/.codex/wukong-hooks/`），写入前确认 | [wukong-init](../plugins/wukong/skills/wukong-init/SKILL.md) |
 
 三个宿主共用 `plugins/wukong` 里的技能源文件，各自通过插件清单分发：Claude Code 和 Codex 走市场入口，Antigravity 直接安装插件目录。它们不共享后台进程，也不共享其他机器上的配置。
 
@@ -74,14 +74,14 @@ flowchart TD
 | 动作 | 结果 | 不代表什么 |
 |---|---|---|
 | 安装或更新插件 | 宿主发现对应版本的技能 | 不改全局提示词，不保证当前会话立即重载 |
-| 显式执行 `wukong-init` | 把当前版本的完整规则同步到受管标记块，再按宿主匹配检索、规划、审查、测试（可选实施）的模型和推理档位，写入模型块；整表确认后写入。不配置时按宿主默认表派发 | 不清空用户配置，不切换主会话模型，只影响角色子代理 |
+| 显式执行 `wukong-init` | 把当前版本的完整规则同步到受管标记块（Codex 同步检查并可迁移稳定钩子转发路径），保留用户其他配置 | 不清空用户配置，不切换主会话或子代理模型 |
 | 日常全局自检 | 每个主会话只读检查一次，缺失或过期时提醒 | 不自动初始化，不阻塞任务 |
 
 全局规则的写入位置：
 
 - Codex：实际 `CODEX_HOME` 下生效的 `AGENTS.override.md` 或 `AGENTS.md`。
 - Claude Code：实际 `CLAUDE_CONFIG_DIR` 下的 `CLAUDE.md`。
-- Antigravity：启用插件后直接加载 `rules/AGENTS.md` 和插件根 `hooks.json`；模型块和个人块写入 `~/.gemini/config/AGENTS.md`。
+- Antigravity：启用插件后直接加载 `rules/AGENTS.md` 和插件根 `hooks.json`；个人块写入 `~/.gemini/config/AGENTS.md`。
 
 ## 四、维护两张图
 

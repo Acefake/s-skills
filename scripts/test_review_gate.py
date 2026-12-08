@@ -45,9 +45,8 @@ class GateCase(unittest.TestCase):
         self.addCleanup(env.stop)
 
     @property
-
     def reason(self):
-        return gate.REASON.format(role=gate.review_role())
+        return gate.REASON
 
     def git(self, *args):
         subprocess.run(['git', *args], cwd=self.repo, check=True, capture_output=True)
@@ -65,8 +64,7 @@ class GateCase(unittest.TestCase):
 class ReviewGateTest(GateCase):
     def test_reason_names_the_review_role(self):
         self.assertIn('general-purpose', self.reason)
-        with mock.patch.object(gate, 'MODELS', Path('/nonexistent/models.py')):
-            self.assertNotIn('model 传', gate.REASON.format(role=gate.review_role()))
+        self.assertNotIn('model 传', self.reason)
 
     def test_test_files_do_not_count_toward_size(self):
         (self.repo / 'cart.js').write_text('export function total(items) {\n  return 1;\n}\n', encoding='utf-8')
@@ -221,20 +219,6 @@ class ReviewGateEdgeTest(GateCase):
         raw = ('\n'.join(json.dumps(e, ensure_ascii=False) for e in [user('加'), call('Edit', file_path='cart.js')])).encode('utf-8')
         self.transcript.write_bytes(b'\xff\xfe broken\n' + raw)
         self.assertEqual(gate.decide({'transcript_path': str(self.transcript), 'cwd': str(self.repo)}), self.reason)
-
-    def test_review_role_reads_a_fixed_config(self):
-        with tempfile.TemporaryDirectory() as home:
-            config = Path(home) / '.claude'
-            config.mkdir()
-            (config / 'CLAUDE.md').write_text('<!-- wukong:models:start -->\n## wukong 子代理模型\n宿主: claude-code\n'
-                                              '检索: haiku\n规划: opus\n审查: sonnet（xhigh）\n测试: sonnet\n<!-- wukong:models:end -->\n',
-                                              encoding='utf-8')
-            with mock.patch.dict(os.environ, {'HOME': home}), mock.patch.object(Path, 'home', return_value=Path(home)):
-                os.environ.pop('CLAUDE_CONFIG_DIR', None)
-                self.assertEqual(gate.review_role(), '，model 传 sonnet，effort 传 xhigh')
-                (config / 'CLAUDE.md').unlink()
-                (config / 'CLAUDE.md').symlink_to(config / 'missing')
-                self.assertEqual(gate.review_role(), '，model 传 opus，effort 传 high')
 
 if __name__ == '__main__':
     unittest.main()

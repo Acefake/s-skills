@@ -42,7 +42,7 @@ T3 Code 中先读 [T3 编排参考](../wukong-router/references/t3-code-tools.md
 - 持续执行：任务之间不停下来问「要继续吗」。只在无法解决的 BLOCKED、真正阻碍进展的歧义、或全部完成时停。可撤销的工作先做完再给人看（[never-block-on-the-human](references/principles/never-block-on-the-human.md)）。
 - 多个子代理可能写同一文件、分支或键时，先分开再谈串行（[separate-before-serializing-shared-state](references/principles/separate-before-serializing-shared-state.md)）。
 - 未授权提交时，报告未提交状态和改动文件，不为生成评审包而提交。`scripts/review-package BASE HEAD` 只含提交差异，必须另附暂存、未暂存和相关新文件内容；基线时已有的无关修改单独标明并保留。
-- 派发规则（类型、模型、并发只读检索、新子代理还是恢复）读 [subagents.md](references/subagents.md)。
+- 派发规则（类型、默认继承模型、并发只读检索、新子代理还是恢复）读 [subagents.md](references/subagents.md)。
 
 细则进入对应步骤前读：[reviewer-warnings](references/reviewer-warnings.md)（评审者标了无法从 diff 核实的条目）、[reviewer-prompts](references/reviewer-prompts.md)（评审与终审提示词）、[file-handoff](references/file-handoff.md)（文件交接）、[red-flags](references/red-flags.md)（开工前读；提问、评审失败、任务失败怎么处理）、[integration](references/integration.md)（要一起用的技能）、[example-workflow](references/example-workflow.md)（完整例子）。
 
